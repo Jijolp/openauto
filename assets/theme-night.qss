@@ -2,218 +2,250 @@
  * OpenAuto head-unit theme (UI-2b NIGHT — pure black, dimmed) — loaded at startup from
  * <repo>/assets/theme-night.qss (NOT compiled in). Edit & restart to preview.
  *
- * Palette (Nothing-style):
- *   @background  #000000   main windows, idle screen
- *   @panel       #050506   dialogs, group boxes, inputs, quadrants
- *   @panel-hi    #0A0A0C   quadrant hover
- *   @border      #1C1C20   frames, separators
- *   @text        #C9C9C9   primary text
- *   @text-dim    #6E6E6E   secondary text, placeholders, SOON
- *   @accent      #7A0F14   Nothing red: buttons, focus, links, clock
- *   @accent-hi   #96131B   accent hover/pressed
- *   @on-accent   #FFFFFF   text on accent
- *   @overlay-bg  rgba(0, 0, 0, 220)  status bar over video
- *   Inter — bundled in assets/fonts, fallback sans-serif.
+ * DESIGN TOKENS (single source of truth for this theme — PARITY WITH theme.qss)
+ * ==========================================================================
+ * Color palette (Nothing-style, nuit — pure OLED black):
+ *   --bg            #000000   main windows, idle screen
+ *   --panel         #050506   dialogs, group boxes, inputs, quadrants
+ *   --panel-hover   #0A0A0C   quadrant/button hover
+ *   --panel-pressed #D71920   button pressed / active accent fill (SAME as day: 3.74:1 on black)
+ *   --border        #1C1C20   frames, separators, default button border
+ *   --border-focus  #D71920   focus ring, hover border, active accent line (SAME as day)
+ *   --text          #C9C9C9   primary text (headlines, labels, values)
+ *   --text-dim      #8A8A92   secondary text, placeholders, hints (≥ 4.5:1 on --bg)
+ *   --text-muted    #8A8A92   tertiary text (SOON badge, devHint) — ≥ 4.5:1 on --bg
+ *   --accent        #D71920   Nothing red: primary action, focus, links, clock (3.74:1 on black)
+ *   --accent-hover  #F02830   accent hover/pressed border (SAME as day)
+ *   --on-accent     #FFFFFF   text on accent fill
+ *   --overlay-bg    rgba(0, 0, 0, 220)  status bar over video
+ *   --disabled-bg   #050506   disabled button/input background
+ *   --disabled-border #1C1C20 disabled border
+ *   --disabled-text #6E6E6E   disabled text
+ *
+ * Spacing, radius, touch, typography, motion, icons: IDENTICAL to theme.qss.
+ * Only color values differ. ObjectName selectors and structure are 1:1.
+ *
  * ========================================================================== */
 
+:root {
+    /* Tokens are expressed as comments above; QSS doesn't support CSS custom properties.
+     * Keep the comment block as the source of truth. All values below mirror it. */
+}
+
 QMainWindow, QDialog, QWidget {
-    background-color: #000000;
-    color: #C9C9C9;
-    font-family: "Inter", sans-serif;
-    font-size: 14px;
+    background-color: #000000;            /* --bg */
+    color: #C9C9C9;                       /* --text */
+    font-family: "Inter", sans-serif;     /* --font-family */
+    font-size: 14px;                      /* --font-size-base */
 }
 
 QLabel {
     background: transparent;
-    color: #C9C9C9;
+    color: #C9C9C9;                       /* --text */
 }
 
 QLabel:disabled {
-    color: #6E6E6E;
+    color: #6E6E6E;                       /* --disabled-text */
 }
 
+/* ---- Buttons (base) ---- */
 QPushButton {
-    background-color: #050506;
-    border: 1px solid #1C1C20;
-    border-radius: 6px;
-    color: #C9C9C9;
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 6px;                   /* --radius-md */
+    color: #C9C9C9;                       /* --text */
     padding: 8px 16px;
+    min-height: 48px;                     /* --touch-min */
 }
 
 QPushButton:hover {
-    border: 1px solid #7A0F14;
+    border: 1px solid #D71920;            /* --border-focus */
 }
 
 QPushButton:pressed {
-    background-color: #7A0F14;
-    color: #FFFFFF;
-    border: 1px solid #7A0F14;
+    background-color: #D71920;            /* --panel-pressed / --accent */
+    color: #FFFFFF;                       /* --on-accent */
+    border: 1px solid #D71920;            /* --border-focus */
 }
 
 QPushButton:focus {
-    border: 1px solid #7A0F14;
+    border: 1px solid #D71920;            /* --border-focus */
     outline: none;
 }
 
 QPushButton:disabled {
-    color: #6E6E6E;
-    border: 1px solid #1C1C20;
+    color: #6E6E6E;                       /* --disabled-text */
+    border: 1px solid #1C1C20;            /* --disabled-border */
+    background-color: #050506;            /* --disabled-bg */
 }
 
+/* ---- CheckBox / RadioButton ---- */
 QCheckBox, QRadioButton {
-    color: #C9C9C9;
-    spacing: 8px;
+    color: #C9C9C9;                       /* --text */
+    spacing: 8px;                         /* --space-2 */
+    min-height: 48px;                     /* --touch-min */
 }
 
 QCheckBox::indicator, QRadioButton::indicator {
-    width: 18px;
-    height: 18px;
+    width: 24px;                          /* --touch-min / 2 */
+    height: 24px;
+    border-radius: 4px;                   /* --radius-sm */
 }
 
 QCheckBox::indicator:checked, QRadioButton::indicator:checked {
-    background-color: #7A0F14;
-    border: 1px solid #7A0F14;
+    background-color: #D71920;            /* --accent */
+    border: 1px solid #D71920;            /* --border-focus */
 }
 
 QCheckBox::indicator:unchecked, QRadioButton::indicator:unchecked {
-    background-color: #050506;
-    border: 1px solid #1C1C20;
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
 }
 
+/* ---- GroupBox ---- */
 QGroupBox {
-    border: 1px solid #1C1C20;
-    border-radius: 6px;
-    margin-top: 12px;
-    color: #C9C9C9;
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 6px;                   /* --radius-md */
+    margin-top: 12px;                     /* --space-3 */
+    color: #C9C9C9;                       /* --text */
 }
 
 QGroupBox::title {
     subcontrol-origin: margin;
-    left: 8px;
-    padding: 0 4px;
-    color: #6E6E6E;
+    left: 8px;                            /* --space-2 */
+    padding: 0 4px;                       /* --space-1 */
+    color: #8A8A92;                       /* --text-dim */
 }
 
+/* ---- Inputs (LineEdit, SpinBox) ---- */
 QLineEdit, QSpinBox {
-    background-color: #050506;
-    border: 1px solid #1C1C20;
-    border-radius: 4px;
-    color: #C9C9C9;
-    padding: 4px;
-    selection-background-color: #7A0F14;
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 4px;                   /* --radius-sm */
+    color: #C9C9C9;                       /* --text */
+    padding: 8px 12px;                    /* --space-2 --space-3 */
+    min-height: 48px;                     /* --touch-min */
+    selection-background-color: #D71920;  /* --accent */
 }
 
 QLineEdit:focus, QSpinBox:focus {
-    border: 1px solid #7A0F14;
+    border: 1px solid #D71920;            /* --border-focus */
 }
 
+/* ---- Slider ---- */
 QSlider::groove:horizontal {
-    background: #1C1C20;
+    background: #1C1C20;                  /* --border */
     height: 6px;
     border-radius: 3px;
 }
 
 QSlider::handle:horizontal {
-    background: #7A0F14;
-    width: 18px;
-    height: 18px;
-    margin: -6px 0;
-    border-radius: 9px;
+    background: #D71920;                  /* --accent */
+    width: 28px;                          /* large thumb for touch */
+    height: 28px;
+    margin: -11px 0;
+    border-radius: 14px;
 }
 
+/* ---- TabWidget (legacy, used by old SettingsWindow.ui) ---- */
 QTabWidget::pane {
-    border: 1px solid #1C1C20;
-    background: #000000;
+    border: 1px solid #1C1C20;            /* --border */
+    background: #000000;                  /* --bg */
 }
 
 QTabBar::tab {
-    background: #050506;
-    color: #6E6E6E;
-    padding: 8px 16px;
-    border: 1px solid #1C1C20;
+    background: #050506;                  /* --panel */
+    color: #8A8A92;                       /* --text-dim */
+    padding: 8px 16px;                    /* --space-2 --space-4 */
+    border: 1px solid #1C1C20;            /* --border */
     border-bottom: none;
+    min-height: 48px;                     /* --touch-min */
 }
 
 QTabBar::tab:selected {
-    background: #000000;
-    color: #C9C9C9;
-    border-top: 2px solid #7A0F14;
+    background: #000000;                  /* --bg */
+    color: #C9C9C9;                       /* --text */
+    border-top: 2px solid #D71920;        /* --border-focus */
 }
 
+/* ---- ListView / ListWidget ---- */
 QListView, QListWidget {
-    background-color: #050506;
-    border: 1px solid #1C1C20;
-    color: #C9C9C9;
-    selection-background-color: #7A0F14;
-    selection-color: #FFFFFF;
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    color: #C9C9C9;                       /* --text */
+    selection-background-color: #D71920;  /* --accent */
+    selection-color: #FFFFFF;             /* --on-accent */
 }
 
 QListView::item:selected, QListWidget::item:selected {
-    background-color: #7A0F14;
-    color: #FFFFFF;
+    background-color: #D71920;            /* --accent */
+    color: #FFFFFF;                       /* --on-accent */
 }
 
+/* ---- ProgressBar ---- */
 QProgressBar {
-    background-color: #050506;
-    border: 1px solid #1C1C20;
-    border-radius: 4px;
-    color: #C9C9C9;
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 4px;                   /* --radius-sm */
+    color: #C9C9C9;                       /* --text */
     text-align: center;
+    min-height: 24px;
 }
 
 QProgressBar::chunk {
-    background-color: #7A0F14;
+    background-color: #D71920;            /* --accent */
     border-radius: 3px;
 }
 
+/* ---- ScrollBar ---- */
 QScrollBar:vertical {
-    background: #000000;
+    background: #000000;                  /* --bg */
     width: 12px;
 }
 
 QScrollBar::handle:vertical {
-    background: #1C1C20;
-    border-radius: 6px;
+    background: #1C1C20;                  /* --border */
+    border-radius: 6px;                   /* --radius-md */
     min-height: 24px;
 }
 
 QScrollBar::handle:vertical:hover {
-    background: #7A0F14;
+    background: #D71920;                  /* --accent */
 }
 
 /* ---- Status bar overlay (object names, see StatusBar.cpp) ---- */
 StatusBar {
-    background: #000000;
+    background: #000000;                  /* --bg */
 }
 
 #labelClock {
-    color: #C9C9C9;
-    font-size: 22px;
-    font-weight: bold;
+    color: #C9C9C9;                       /* --text */
+    font-size: 22px;                      /* --font-size-xl */
+    font-weight: bold;                    /* --font-weight-bold */
 }
 
 #labelTemp, #labelSignal {
-    color: #6E6E6E;
-    font-size: 16px;
+    color: #8A8A92;                       /* --text-dim */
+    font-size: 16px;                      /* --font-size-md */
 }
 
 /* ---- UI-2a skeleton pages (object names, see MainWindow.cpp) ---- */
 #pageTitle {
-    color: #C9C9C9;
-    font-size: 28px;
-    font-weight: bold;
+    color: #C9C9C9;                       /* --text */
+    font-size: 28px;                      /* --font-size-2xl */
+    font-weight: bold;                    /* --font-weight-bold */
     letter-spacing: 0.6px;
 }
 
 #pageSubtitle {
-    color: #6E6E6E;
-    font-size: 13px;
+    color: #8A8A92;                       /* --text-dim */
+    font-size: 13px;                      /* --font-size-sm */
     letter-spacing: 0.8px;
 }
 
 /* ---- UI-2b: home quadrants + Nothing premium ---- */
 #homePage {
-    background-color: #000000;
+    background-color: #000000;            /* --bg */
 }
 
 /* AA page: opaque black so any letterbox around the phone render is pure
@@ -226,15 +258,14 @@ QPushButton#quadrantAA,
 QPushButton#quadrantRace,
 QPushButton#quadrantCar,
 QPushButton#quadrantParams {
-    background-color: #050506;
-    border: 1px solid #1C1C20;
-    color: #C9C9C9;
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    color: #C9C9C9;                       /* --text */
     font-family: "Inter", sans-serif;
-    font-size: 32px;
-    font-weight: 600;
+    font-size: 32px;                      /* --font-size-3xl */
+    font-weight: 600;                     /* --font-weight-semi */
     letter-spacing: 1.6px;
     padding: 18px;
-    /* wide empty feel: min-height via padding, border handled per id */
 }
 
 QPushButton#quadrantAA {
@@ -266,17 +297,17 @@ QPushButton#quadrantAA:hover,
 QPushButton#quadrantRace:hover,
 QPushButton#quadrantCar:hover,
 QPushButton#quadrantParams:hover {
-    background-color: #0A0A0C;
-    border: 1px solid #7A0F14;
+    background-color: #0A0A0C;            /* --panel-hover */
+    border: 1px solid #D71920;            /* --border-focus */
 }
 
 QPushButton#quadrantAA:pressed,
 QPushButton#quadrantRace:pressed,
 QPushButton#quadrantCar:pressed,
 QPushButton#quadrantParams:pressed {
-    background-color: #7A0F14;
-    color: #FFFFFF;
-    border: 1px solid #7A0F14;
+    background-color: #D71920;            /* --panel-pressed / --accent */
+    color: #FFFFFF;                       /* --on-accent */
+    border: 1px solid #D71920;            /* --border-focus */
 }
 
 QPushButton#quadrantRace:disabled,
@@ -286,56 +317,58 @@ QPushButton#quadrantCar:disabled {
     border: 1px solid #121214;
 }
 
-/* center Mercedes logo button (tappable → screen off) */
+/* center Mercedes logo button (tappable → screen off), 180px per UiConstants */
 QPushButton#centerLogoButton {
-    background: #000000;
-    border: 1px solid #1C1C20;
-    border-radius: 90px;
+    background: #000000;                  /* --bg */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 90px;                  /* circle */
     padding: 0px;
 }
 QPushButton#centerLogoButton:hover {
     border: 1px solid #232326;
-    background: #050506;
+    background: #050506;                  /* --panel */
 }
 QPushButton#centerLogoButton:pressed {
-    background: #7A0F14;
-    border: 1px solid #7A0F14;
+    background: #D71920;                  /* --accent */
+    border: 1px solid #D71920;            /* --border-focus */
 }
 
-/* Mini-cluster AA flottant bas-droite (cf. theme.qss ; déjà noir). */
+/* Mini-cluster AA flottant bas-droite (horloge + temp + signal + logo). */
 #aaCluster {
     background-color: rgba(5, 5, 6, 215);
-    border: 1px solid #1C1C20;
-    border-radius: 10px;
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 10px;                  /* --radius-xl */
 }
 
 QPushButton#aaFloatingButton {
-    background: #050506;
-    border: 1px solid #1C1C20;
-    border-radius: 8px;
+    background: #050506;                  /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 8px;                   /* --radius-lg */
     padding: 0px;
 }
 QPushButton#aaFloatingButton:hover {
-    border: 1px solid #7A0F14;
-    background: #0A0A0C;
+    border: 1px solid #D71920;            /* --border-focus */
+    background: #0A0A0C;                  /* --panel-hover */
 }
 QPushButton#aaFloatingButton:pressed {
-    background: #7A0F14;
-    border: 1px solid #7A0F14;
+    background: #D71920;                  /* --accent */
+    border: 1px solid #D71920;            /* --border-focus */
 }
 
 #devHint {
-    color: #4A4A4A;
-    font-size: 11px;
+    color: #8A8A92;                       /* --text-dim (≥ 4.5:1) */
+    font-size: 11px;                      /* --font-size-xs */
     letter-spacing: 1.2px;
 }
+
 QPushButton#nightToggle {
-    background: #050506;
-    border: 1px solid #1C1C20;
-    border-radius: 6px;
-    font-size: 11px;
+    background: #050506;                  /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 6px;                   /* --radius-md */
+    font-size: 11px;                      /* --font-size-xs */
     letter-spacing: 1.0px;
     padding: 4px 10px;
+    min-height: 32px;
 }
 QPushButton#nightToggle:checked {
     background: #1A1A1A;
@@ -344,22 +377,266 @@ QPushButton#nightToggle:checked {
 
 /* SOON badge on disabled quadrants */
 QLabel#soonBadge {
-    color: #6E6E6E;
+    color: #8A8A92;                       /* --text-dim (≥ 4.5:1) */
     background: transparent;
-    padding: 2px 6px;
+    padding: 2px 6px;                     /* --space-1 --space-2 */
+    font-size: 11px;                      /* --font-size-xs */
+}
+
+/* =========================================================================
+ * NEW COMPONENT TOKENS — Settings refactor (Phase 2)
+ * IDENTICAL structure to theme.qss, only color values adapted for night.
+ * ========================================================================= */
+
+/* --- Settings page container --- */
+#settingsPage {
+    background-color: #000000;            /* --bg */
+}
+
+/* --- Category grid (home-like tiles for each settings group) --- */
+QPushButton#settingsTile {
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 12px;                  /* --radius-2xl */
+    color: #C9C9C9;                       /* --text */
+    font-family: "Inter", sans-serif;
+    font-size: 20px;                      /* --font-size-xl */
+    font-weight: 600;                     /* --font-weight-semi */
+    padding: 16px 20px;                   /* --space-4 --space-5 */
+    text-align: left;
+    min-height: 150px;
+}
+
+QPushButton#settingsTile:hover {
+    background-color: #0A0A0C;            /* --panel-hover */
+    border: 1px solid #D71920;            /* --border-focus */
+}
+
+QPushButton#settingsTile:pressed {
+    background-color: #D71920;            /* --accent */
+    color: #FFFFFF;                       /* --on-accent */
+    border: 1px solid #D71920;            /* --border-focus */
+}
+
+QPushButton#settingsTile:disabled {
+    background-color: #020203;
+    color: #4A4A4A;
+    border: 1px solid #121214;
+}
+
+#settingsTileIcon {
+    /* SVG icon, 32px, set via QSvgRenderer in code */
+}
+
+#settingsTileTitle {
+    color: #C9C9C9;                       /* --text */
+    font-size: 20px;                      /* --font-size-xl */
+    font-weight: 600;                     /* --font-weight-semi */
+}
+
+#settingsTileSubtitle {
+    color: #8A8A92;                       /* --text-dim */
+    font-size: 13px;                      /* --font-size-sm */
+    margin-top: 4px;                      /* --space-1 */
+}
+
+/* --- Detail list rows (inside a category) --- */
+#settingsRow {
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 8px;                   /* --radius-lg */
+    color: #C9C9C9;                       /* --text */
+    padding: 0 16px;                      /* --space-4 */
+    min-height: 64px;                     /* --touch-min + padding */
+}
+
+#settingsRowLabel {
+    color: #C9C9C9;                       /* --text */
+    font-size: 17px;                      /* --font-size-lg */
+    font-weight: 500;                     /* --font-weight-medium */
+}
+
+#settingsRowValue {
+    color: #8A8A92;                       /* --text-dim */
+    font-size: 15px;                      /* --font-size-md */
+}
+
+/* --- Segmented control (replaces radio groups) --- */
+#segmentedControl {
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 8px;                   /* --radius-lg */
+}
+
+QPushButton#segmentedButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;                   /* --radius-md */
+    color: #C9C9C9;                       /* --text */
+    font-size: 15px;                      /* --font-size-md */
+    font-weight: 500;                     /* --font-weight-medium */
+    padding: 10px 20px;                   /* --space-2 --space-5 */
+    min-width: 80px;
+    min-height: 48px;                     /* --touch-min */
+}
+
+QPushButton#segmentedButton:checked {
+    background-color: #D71920;            /* --accent */
+    color: #FFFFFF;                       /* --on-accent */
+}
+
+QPushButton#segmentedButton:hover:!checked {
+    background-color: #0A0A0C;            /* --panel-hover */
+}
+
+/* --- Switch (replaces checkboxes) --- */
+#switchTrack {
+    background-color: #1C1C20;            /* --border */
+    border-radius: 16px;                  /* --radius-pill */
+    width: 56px;
+    height: 32px;
+}
+
+#switchTrack:checked {
+    background-color: #D71920;            /* --accent */
+}
+
+#switchThumb {
+    background-color: #FFFFFF;            /* --on-accent */
+    border-radius: 12px;                  /* --radius-pill */
+    width: 28px;
+    height: 28px;
+    margin: 2px;
+}
+
+/* --- Stepper (replaces SpinBox for touch) --- */
+QPushButton#stepperButton {
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 6px;                   /* --radius-md */
+    color: #C9C9C9;                       /* --text */
+    font-size: 20px;                      /* --font-size-xl */
+    font-weight: 600;                     /* --font-weight-semi */
+    min-width: 48px;                      /* --touch-min */
+    min-height: 48px;                     /* --touch-min */
+    padding: 0;
+}
+
+QPushButton#stepperButton:hover {
+    border: 1px solid #D71920;            /* --border-focus */
+    background-color: #0A0A0C;            /* --panel-hover */
+}
+
+QPushButton#stepperButton:pressed {
+    background-color: #D71920;            /* --accent */
+    color: #FFFFFF;                       /* --on-accent */
+}
+
+#stepperValue {
+    color: #C9C9C9;                       /* --text */
+    font-size: 17px;                      /* --font-size-lg */
+    font-weight: 600;                     /* --font-weight-semi */
+    min-width: 60px;
+    text-align: center;
+}
+
+/* --- Chips grid (for 16 button mappings) --- */
+QPushButton#keyChip {
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 8px;                   /* --radius-lg */
+    color: #C9C9C9;                       /* --text */
+    font-family: "Inter", sans-serif;
+    font-size: 13px;                      /* --font-size-sm */
+    font-weight: 600;                     /* --font-weight-semi */
+    padding: 8px 12px;                    /* --space-2 --space-3 */
+    min-width: 48px;                      /* --touch-min */
+    min-height: 48px;                     /* --touch-min */
+}
+
+QPushButton#keyChip:checked {
+    background-color: #D71920;            /* --accent */
+    color: #FFFFFF;                       /* --on-accent */
+    border: 1px solid #D71920;            /* --border-focus */
+}
+
+QPushButton#keyChip:hover:!checked {
+    border: 1px solid #D71920;            /* --border-focus */
+    background-color: #0A0A0C;            /* --panel-hover */
+}
+
+/* --- Action bar (sticky at bottom of Settings) --- */
+#settingsActionBar {
+    background-color: #000000;            /* --bg */
+    border-top: 1px solid #1C1C20;        /* --border */
+    padding: 12px 16px;                   /* --space-3 --space-4 */
+}
+
+QPushButton#actionButtonPrimary {
+    background-color: #D71920;            /* --accent */
+    border: 1px solid #D71920;            /* --border-focus */
+    border-radius: 8px;                   /* --radius-lg */
+    color: #FFFFFF;                       /* --on-accent */
+    font-size: 15px;                      /* --font-size-md */
+    font-weight: 600;                     /* --font-weight-semi */
+    padding: 12px 24px;                   /* --space-3 --space-6 */
+    min-height: 48px;                     /* --touch-min */
+    min-width: 120px;
+}
+
+QPushButton#actionButtonPrimary:hover {
+    background-color: #F02830;            /* --accent-hover */
+    border: 1px solid #F02830;
+}
+
+QPushButton#actionButtonPrimary:pressed {
+    background-color: #B3161B;
+    border: 1px solid #B3161B.
+}
+
+QPushButton#actionButtonSecondary {
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 8px;                   /* --radius-lg */
+    color: #C9C9C9;                       /* --text */
+    font-size: 15px;                      /* --font-size-md */
+    font-weight: 500;                     /* --font-weight-medium */
+    padding: 12px 24px;
+    min-height: 48px;
+    min-width: 100px;
+}
+
+QPushButton#actionButtonSecondary:hover {
+    border: 1px solid #D71920;            /* --border-focus */
+    background-color: #0A0A0C;            /* --panel-hover */
+}
+
+#dirtyIndicator {
+    color: #D71920;                       /* --accent */
+    font-size: 13px;                      /* --font-size-sm */
+}
+
+/* --- Toast (temporary confirmation) --- */
+#toast {
+    background-color: rgba(5, 5, 6, 230);
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 8px;                   /* --radius-lg */
+    color: #C9C9C9;                       /* --text */
+    font-size: 15px;                      /* --font-size-md */
+    padding: 12px 20px;                   /* --space-3 --space-5 */
 }
 
 /* ---- Race Mode v1 (night — pure black, dimmed, cf. theme.qss) ---- */
 #racePage {
-    background-color: #000000;
+    background-color: #000000;            /* --bg */
 }
 
 #navPanel,
 #gaugePanel,
 #gforcePanel {
-    background-color: #050506;
-    border: 1px solid #1C1C20;
-    border-radius: 6px;
+    background-color: #050506;            /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 6px;                   /* --radius-md */
 }
 
 #navVideoSlot {
@@ -369,29 +646,29 @@ QLabel#soonBadge {
 /* §40-41: sizes in QSS (see theme.qss) — the generic 14px rule wins
  * over code. Gauge rows right-anchored, units same size as values. */
 #raceSpeedValue {
-    color: #C9C9C9;
+    color: #C9C9C9;                       /* --text */
     background: transparent;
-    font-size: 80px;
-    font-weight: bold;
+    font-size: 80px;                      /* --font-size-6xl */
+    font-weight: bold;                    /* --font-weight-bold */
 }
 
 #raceRpmValue {
-    color: #C9C9C9;
+    color: #C9C9C9;                       /* --text */
     background: transparent;
-    font-size: 66px;
-    font-weight: bold;
+    font-size: 66px;                      /* --font-size-5xl */
+    font-weight: bold;                    /* --font-weight-bold */
 }
 
 #raceSpeedUnit {
-    color: #6E6E6E;
+    color: #8A8A92;                       /* --text-dim */
     background: transparent;
-    font-size: 80px;
+    font-size: 80px;                      /* --font-size-6xl */
 }
 
 #raceRpmUnit {
-    color: #6E6E6E;
+    color: #8A8A92;                       /* --text-dim */
     background: transparent;
-    font-size: 66px;
+    font-size: 66px;                      /* --font-size-5xl */
 }
 
 #raceGValue {
@@ -403,37 +680,41 @@ QLabel#soonBadge {
 }
 
 #raceGValue {
-    color: #C9C9C9;
+    color: #C9C9C9;                       /* --text */
     background: transparent;
 }
 
 #raceGLabel,
 #navTitle {
-    color: #6E6E6E;
+    color: #8A8A92;                       /* --text-dim */
     background: transparent;
     letter-spacing: 1.2px;
 }
 
 /* ---- Unified status bar (§39): [back] TITLE left, temp + clock right ---- */
 #statusTitle {
-    color: #C9C9C9;
-    font-size: 20px;
-    font-weight: 600;
+    color: #C9C9C9;                       /* --text */
+    font-size: 20px;                      /* --font-size-xl */
+    font-weight: 600;                     /* --font-weight-semi */
     letter-spacing: 1.6px;
     background: transparent;
 }
 
 QPushButton#statusBackButton {
-    background: #050506;
-    border: 1px solid #1C1C20;
-    border-radius: 8px;
+    background: #050506;                  /* --panel */
+    border: 1px solid #1C1C20;            /* --border */
+    border-radius: 8px;                   /* --radius-lg */
     padding: 0px;
+    min-width: 48px;                      /* --touch-min */
+    min-height: 40px;                     /* STATUS_BAR_HEIGHT */
 }
+
 QPushButton#statusBackButton:hover {
-    border: 1px solid #7A0F14;
-    background: #0A0A0C;
+    border: 1px solid #D71920;            /* --border-focus */
+    background: #0A0A0C;                  /* --panel-hover */
 }
+
 QPushButton#statusBackButton:pressed {
-    background: #7A0F14;
-    border: 1px solid #7A0F14;
+    background: #D71920;                  /* --accent */
+    border: 1px solid #D71920;            /* --border-focus */
 }
