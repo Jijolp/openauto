@@ -43,7 +43,7 @@ find_package(OpenSSL REQUIRED)
 find_package(rtaudio REQUIRED)
 
 # aasdk has no install() rules, it is consumed directly from its source tree.
-# Export AASDK_PATH (e.g. $HOME/dev/aa-headunit/aasdk) before running cmake.
+# Export AASDK_PATH (e.g. $HOME/Projects/aa-headunit/aasdk) before running cmake.
 if(DEFINED ENV{AASDK_PATH})
     set(AASDK_INCLUDE_DIRS $ENV{AASDK_PATH}/include)
     set(AASDK_PROTO_INCLUDE_DIRS $ENV{AASDK_PATH}/build)

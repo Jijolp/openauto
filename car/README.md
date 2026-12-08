@@ -79,7 +79,7 @@ sudo ip link add dev vcan0 type vcan
 sudo ip link set up vcan0
 
 # terminal 1: build with CAN and run (from OpenAuto/):
-export AASDK_PATH=$HOME/dev/aa-headunit/aasdk
+export AASDK_PATH=$HOME/Projects/aa-headunit/aasdk
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DOPENAUTO_ENABLE_CAN=ON
 cmake --build build -j$(nproc)
 ./run-dev.sh            # wait for the idle screen; CanBridge retries until vcan0 exists
