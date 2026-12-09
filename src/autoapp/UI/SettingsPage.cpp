@@ -146,8 +146,8 @@ void SettingsPage::setupUI()
     backButton_->setToolTip(QStringLiteral("Retour"));
     connect(backButton_, &QPushButton::clicked, this, &SettingsPage::onDetailBack);
 
-    // Cancel button
-    cancelButton_ = new QPushButton(QStringLiteral("Annuler"), actionBar_);
+    // Cancel button (Retour) - placed on the right
+    cancelButton_ = new QPushButton(QStringLiteral("Retour"), actionBar_);
     cancelButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
     cancelButton_->setMinimumHeight(UiConstants::STATUS_BAR_HEIGHT + 8);
     cancelButton_->setMinimumWidth(100);
@@ -160,13 +160,6 @@ void SettingsPage::setupUI()
     dirtyIndicator_->setVisible(false);
     dirtyIndicator_->setAlignment(Qt::AlignCenter);
 
-    // Spacer
-    actionBarLayout_->addWidget(backButton_);
-    actionBarLayout_->addWidget(cancelButton_);
-    actionBarLayout_->addStretch();
-    actionBarLayout_->addWidget(dirtyIndicator_);
-    actionBarLayout_->addStretch();
-
     // Save button
     saveButton_ = new QPushButton(QStringLiteral("Enregistrer"), actionBar_);
     saveButton_->setObjectName(QStringLiteral("actionButtonPrimary"));
@@ -174,6 +167,11 @@ void SettingsPage::setupUI()
     saveButton_->setMinimumWidth(120);
     connect(saveButton_, &QPushButton::clicked, this, &SettingsPage::onSave);
 
+    // Layout: backButton | stretch | dirty | Retour | Enregistrer
+    actionBarLayout_->addWidget(backButton_);
+    actionBarLayout_->addStretch();
+    actionBarLayout_->addWidget(dirtyIndicator_);
+    actionBarLayout_->addWidget(cancelButton_);
     actionBarLayout_->addWidget(saveButton_);
 
     mainLayout_->addWidget(actionBar_);
