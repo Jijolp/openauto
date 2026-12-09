@@ -16,6 +16,7 @@
 *  along with openauto. If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include <QWidget>
 #include <f1x/openauto/Common/Log.hpp>
 #include <f1x/openauto/autoapp/Projection/IInputDeviceEventHandler.hpp>
 #include <f1x/openauto/autoapp/Projection/InputDevice.hpp>
@@ -278,8 +279,36 @@ bool InputDevice::handleTouchEvent(QObject* obj, QEvent* event)
         }
         else
         {
-            x = (static_cast<float>(mouse->pos().x()) / touchscreenGeometry_.width()) * displayGeometry_.width();
-            y = (static_cast<float>(mouse->pos().y()) / touchscreenGeometry_.height()) * displayGeometry_.height();
+            // Fallback (legacy separate window): map from the widget that
+            // received the event (obj) to stream geometry. obj is a QWidget
+            // in practice (the widget under the mouse).
+            QWidget* widget = dynamic_cast<QWidget*>(obj);
+            QRect widgetGeometry;
+            if(widget)
+            {
+                widgetGeometry = QRect(widget->mapToGlobal(QPoint(0, 0)), widget->size());
+            }
+            else
+            {
+                widgetGeometry = touchscreenGeometry_; // Last resort
+            }
+            if(widgetGeometry.isValid() && !widgetGeometry.isEmpty())
+            {
+                const QPoint global = mouse->globalPos();
+                if(widgetGeometry.contains(global))
+                {
+                    x = (static_cast<float>(global.x() - widgetGeometry.x()) / widgetGeometry.width()) * displayGeometry_.width();
+                    y = (static_cast<float>(global.y() - widgetGeometry.y()) / widgetGeometry.height()) * displayGeometry_.height();
+                }
+                else
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                return false;
+            }
         }
         for(auto* handler : eventHandlers_)
         {
