@@ -278,7 +278,6 @@ void SettingsPage::buildDetailViews()
     {
         auto* detailView = new SettingsDetailView();
         detailView->setBackButton(backButton_); // Not used directly, but kept for reference
-        connect(backButton_, &QPushButton::clicked, this, &SettingsPage::onDetailBack);
 
         detailViews_.append(detailView);
         detailStack_->addWidget(detailView);
@@ -399,6 +398,7 @@ void SettingsPage::loadCategoryIntoDetail(int categoryIndex)
             buildVehicleCANDetail(detailView);
             break;
         case CAT_SYSTEM:
+        default:
             buildSystemDetail(detailView);
             break;
     }
@@ -981,14 +981,12 @@ void SettingsPage::applySliderProperty(const char* property, int value)
     {
         config_->setScreenDPI(static_cast<size_t>(value));
         // Update value label
-        auto* row = findChild<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
-        // We'd need to track the value label; for now skip
     }
 }
 
 void SettingsPage::applyChipProperty(const char* property, const QString& key, bool checked)
 {
-    if(!config_ || property != "buttonCodes") return;
+    if(!config_ || QString(property) != QLatin1String("buttonCodes")) return;
 
     // Map key back to ButtonCode
     static const QMap<QString, aasdk::proto::enums::ButtonCode::Enum> KEY_TO_CODE = {
@@ -1162,6 +1160,7 @@ QString SettingsPage::buildCategorySubtitle(Category cat)
             return QStringLiteral("vcan0 · non connecté");
 
         case CAT_SYSTEM:
+        default:
             return QStringLiteral("v%1 · build %2").arg(QString::fromLatin1(UiConstants::APP_VERSION), QString::fromLatin1(__DATE__));
     }
     return QString();

@@ -144,6 +144,7 @@ void StatusBar::relayout(bool titled)
         return;
     }
     layout_->addWidget(backButton_, 0, Qt::AlignVCenter);
+    layout_->addSpacing(10);
     layout_->addWidget(titleLabel_, 0, Qt::AlignVCenter);
     layout_->addStretch();
     layout_->addWidget(labelTemp_, 0, Qt::AlignVCenter);

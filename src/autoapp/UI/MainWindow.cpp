@@ -177,6 +177,14 @@ MainWindow::MainWindow(QWidget* embeddedSettings, QWidget *parent)
     HuEvents::setVideoHost(aaPage_);
     HuEvents::setStatusBar(statusBar_);
 
+    // Phase 2: Hide the old SettingsWindow (embeddedSettings_) completely
+    // It's only used as a bridge to IConfiguration via SettingsPage
+    if(embeddedSettings_ != nullptr)
+    {
+        embeddedSettings_->hide();
+        embeddedSettings_->setParent(nullptr); // Detach from any parent
+    }
+
     // Bouton logo AA seul : flottant au-dessus de la vidéo, décalé à
     // gauche de la zone infos AA (5G/horloge en bas à droite). Enfant de
     // la page AA : visible seulement quand AA est au-dessus (StackAll).
@@ -330,12 +338,6 @@ void MainWindow::showSettingsPage()
     if(gsim_ != nullptr)
     {
         gsim_->stop();
-    }
-    // P2: the embedded config hides itself on Save/Cancel (close()) —
-    // re-show it on every visit so the page is never an empty hole.
-    if(embeddedSettings_ != nullptr && !embeddedSettings_->isVisible())
-    {
-        embeddedSettings_->show();
     }
     ++navSeq_;
     stack_->setCurrentIndex(SETTINGS_PAGE);
