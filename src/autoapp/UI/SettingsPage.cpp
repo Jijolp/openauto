@@ -86,7 +86,10 @@ private:
         scrollArea_->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         scrollArea_->setWidget(contentWidget_);
 
-        contentLayout_->setContentsMargins(UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN);
+        // Add STATUS_BAR_HEIGHT to top margin so content isn't hidden under status bar
+        contentLayout_->setContentsMargins(UiConstants::HOME_OUTER_MARGIN,
+                                           UiConstants::STATUS_BAR_HEIGHT + UiConstants::HOME_OUTER_MARGIN,
+                                           UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN);
         contentLayout_->setSpacing(8);
         contentLayout_->addStretch();
 
