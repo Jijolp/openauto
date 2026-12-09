@@ -358,16 +358,26 @@ namespace openauto
                 saveButton_->setVisible(true); // Save in both views
                 dirtyIndicator_->setVisible(isDirty_);
 
+                // In categories view, remove backButton from layout to avoid empty space
+                // In detail view, ensure it's in the layout at position 0
                 if (isDetail)
                 {
                     backButton_->setToolTip(QStringLiteral("Retour aux catégories"));
                     cancelButton_->setText(QStringLiteral("Retour"));
                     saveButton_->setText(QStringLiteral("Enregistrer"));
+                    if (actionBarLayout_->indexOf(backButton_) == -1)
+                    {
+                        actionBarLayout_->insertWidget(0, backButton_);
+                    }
                 }
                 else
                 {
                     cancelButton_->setText(QStringLiteral("Retour"));
                     saveButton_->setText(QStringLiteral("Enregistrer"));
+                    if (actionBarLayout_->indexOf(backButton_) != -1)
+                    {
+                        actionBarLayout_->removeWidget(backButton_);
+                    }
                 }
             }
 

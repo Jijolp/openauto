@@ -177,17 +177,19 @@ namespace openauto
                 HuEvents::setAaPageActive(true);
                 // Waiting text follows phone presence (§45); video branch below.
                 this->refreshAaPlaceholder();
-                // If video is already playing (session active), hide status bar and show floating button.
-                // Otherwise show status bar (waiting screen).
+                // Always show the floating Mercedes logo button on AA page (both waiting and active).
+                // It provides a consistent way back to Home from any AA state.
+                this->layoutAaCluster();
+                if (aaCluster_ != nullptr)
+                {
+                    aaCluster_->show();
+                    aaCluster_->raise();
+                }
+                // If video is already playing (session active), hide status bar for full-screen video.
+                // Otherwise show status bar (waiting screen) with back button.
                 if (aaSessionActive_)
                 {
                     statusBar_->hide();
-                    this->layoutAaCluster();
-                    if (aaCluster_ != nullptr)
-                    {
-                        aaCluster_->show();
-                        aaCluster_->raise();
-                    }
                 }
                 else
                 {
@@ -195,10 +197,6 @@ namespace openauto
                     // Empty title = home layout (clock | temp | ... | NO SIG) with back button.
                     statusBar_->setTitle(QString());
                     statusBar_->show();
-                    if (aaCluster_ != nullptr)
-                    {
-                        aaCluster_->hide();
-                    }
                 }
             }
 
