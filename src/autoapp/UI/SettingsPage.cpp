@@ -319,13 +319,14 @@ void SettingsPage::updateActionBarForView(ViewMode mode)
     bool isDetail = (mode == VIEW_DETAIL);
     backButton_->setVisible(isDetail);
     cancelButton_->setVisible(true);
-    saveButton_->setVisible(!isDetail);  // Save only in categories view
+    saveButton_->setVisible(true);  // Save in both views
     dirtyIndicator_->setVisible(isDirty_);
 
     if(isDetail)
     {
         backButton_->setToolTip(QStringLiteral("Retour aux catégories"));
         cancelButton_->setText(QStringLiteral("Retour"));
+        saveButton_->setText(QStringLiteral("Enregistrer"));
     }
     else
     {
