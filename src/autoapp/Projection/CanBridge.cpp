@@ -61,6 +61,11 @@ const char* cCanMapEnvVar = "OPENAUTO_CAN_MAP";
 const char* cDefaultInterface = "vcan0";
 const char* cDefaultMapPath = "car/can_map.json";
 
+// Static cache for parsed CAN maps (path -> CanMap)
+// Avoids re-parsing JSON on every CanBridge construction or requiredButtonCodes call.
+static std::unordered_map<std::string, CanMap> mapCache_;
+static std::mutex mapCacheMutex_;
+
 bool parseHex(const QJsonValue& value, uint32_t& out)
 {
     bool ok = false;
@@ -273,6 +278,17 @@ CanBridge::ButtonCodes CanBridge::requiredButtonCodes(const std::string& mapPath
 
 CanMap CanBridge::loadMap(const std::string& mapPath)
 {
+    // Check cache first
+    {
+        std::lock_guard<std::mutex> lock(mapCacheMutex_);
+        auto it = mapCache_.find(mapPath);
+        if(it != mapCache_.end())
+        {
+            OPENAUTO_LOG(debug) << "[CanBridge] using cached map for: " << mapPath;
+            return it->second;
+        }
+    }
+
     CanMap map;
 
     QFile file(QString::fromStdString(mapPath));
@@ -398,6 +414,12 @@ CanMap CanBridge::loadMap(const std::string& mapPath)
     for(size_t i = 0; i < map.buttons.size(); ++i)
     {
         map.buttonIndex[map.buttons[i].canId].push_back(i);
+    }
+
+    // Store in cache
+    {
+        std::lock_guard<std::mutex> lock(mapCacheMutex_);
+        mapCache_.emplace(mapPath, map);
     }
 
     return map;
