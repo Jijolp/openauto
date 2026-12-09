@@ -16,269 +16,315 @@
 *  along with openauto. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <chrono>
 #include <f1x/aasdk/Channel/Control/ControlServiceChannel.hpp>
-#include <f1x/openauto/autoapp/Service/AndroidAutoEntity.hpp>
 #include <f1x/openauto/Common/Log.hpp>
+#include <f1x/openauto/autoapp/Service/AndroidAutoEntity.hpp>
+#include <chrono>
 
 namespace f1x
 {
 namespace openauto
 {
-namespace autoapp
-{
-namespace service
-{
-
-AndroidAutoEntity::AndroidAutoEntity(boost::asio::io_context& ioService,
-                                     aasdk::messenger::ICryptor::Pointer cryptor,
-                                     aasdk::transport::ITransport::Pointer transport,
-                                     aasdk::messenger::IMessenger::Pointer messenger,
-                                     configuration::IConfiguration::Pointer configuration,
-                                     ServiceList serviceList,
-                                     IPinger::Pointer pinger)
-    : strand_(ioService)
-    , cryptor_(std::move(cryptor))
-    , transport_(std::move(transport))
-    , messenger_(std::move(messenger))
-    , controlServiceChannel_(std::make_shared<aasdk::channel::control::ControlServiceChannel>(strand_, messenger_))
-    , configuration_(std::move(configuration))
-    , serviceList_(std::move(serviceList))
-    , pinger_(std::move(pinger))
-    , eventHandler_(nullptr)
-{
-}
-
-AndroidAutoEntity::~AndroidAutoEntity()
-{
-    OPENAUTO_LOG(debug) << "[AndroidAutoEntity] destroy.";
-}
-
-void AndroidAutoEntity::start(IAndroidAutoEntityEventHandler& eventHandler)
-{
-    boost::asio::dispatch(strand_, [this, self = this->shared_from_this(), eventHandler = &eventHandler]() {
-        OPENAUTO_LOG(info) << "[AndroidAutoEntity] start.";
-
-        eventHandler_ = eventHandler;
-        std::for_each(serviceList_.begin(), serviceList_.end(), std::bind(&IService::start, std::placeholders::_1));
-        this->schedulePing();
-
-        auto versionRequestPromise = aasdk::channel::SendPromise::defer(strand_);
-        versionRequestPromise->then([]() {}, std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
-        controlServiceChannel_->sendVersionRequest(std::move(versionRequestPromise));
-        controlServiceChannel_->receive(this->shared_from_this());
-    });
-}
-
-void AndroidAutoEntity::stop()
-{
-    boost::asio::dispatch(strand_, [this, self = this->shared_from_this()]() {
-        OPENAUTO_LOG(info) << "[AndroidAutoEntity] stop.";
-
-        eventHandler_ = nullptr;
-        std::for_each(serviceList_.begin(), serviceList_.end(), std::bind(&IService::stop, std::placeholders::_1));
-        pinger_->cancel();
-        messenger_->stop();
-        transport_->stop();
-        cryptor_->deinit();
-    });
-}
-
-void AndroidAutoEntity::onVersionResponse(uint16_t majorCode, uint16_t minorCode, aasdk::proto::enums::VersionResponseStatus::Enum status)
-{
-    OPENAUTO_LOG(info) << "[AndroidAutoEntity] version response, version: " << majorCode
-                       << "." << minorCode
-                       << ", status: " << status;
-
-    if(status == aasdk::proto::enums::VersionResponseStatus::MISMATCH)
+    namespace autoapp
     {
-        OPENAUTO_LOG(error) << "[AndroidAutoEntity] version mismatch.";
-        this->triggerQuit();
-    }
-    else
-    {
-        OPENAUTO_LOG(info) << "[AndroidAutoEntity] Begin handshake.";
-
-        try
+        namespace service
         {
-            cryptor_->doHandshake();
 
-            auto handshakePromise = aasdk::channel::SendPromise::defer(strand_);
-            handshakePromise->then([]() {}, std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
-            controlServiceChannel_->sendHandshake(cryptor_->readHandshakeBuffer(), std::move(handshakePromise));
-            controlServiceChannel_->receive(this->shared_from_this());
-        }
-        catch(const aasdk::error::Error& e)
-        {
-            this->onChannelError(e);
-        }
-    }
-}
+            AndroidAutoEntity::AndroidAutoEntity(boost::asio::io_context& ioService,
+                                                 aasdk::messenger::ICryptor::Pointer cryptor,
+                                                 aasdk::transport::ITransport::Pointer transport,
+                                                 aasdk::messenger::IMessenger::Pointer messenger,
+                                                 configuration::IConfiguration::Pointer configuration,
+                                                 ServiceList serviceList,
+                                                 IPinger::Pointer pinger)
+                : strand_(ioService)
+                , cryptor_(std::move(cryptor))
+                , transport_(std::move(transport))
+                , messenger_(std::move(messenger))
+                , controlServiceChannel_(
+                      std::make_shared<aasdk::channel::control::ControlServiceChannel>(strand_, messenger_))
+                , configuration_(std::move(configuration))
+                , serviceList_(std::move(serviceList))
+                , pinger_(std::move(pinger))
+                , eventHandler_(nullptr)
+            {
+            }
 
-void AndroidAutoEntity::onHandshake(const aasdk::common::DataConstBuffer& payload)
-{
-    OPENAUTO_LOG(info) << "[AndroidAutoEntity] Handshake, size: " << payload.size;
+            AndroidAutoEntity::~AndroidAutoEntity()
+            {
+                OPENAUTO_LOG(debug) << "[AndroidAutoEntity] destroy.";
+            }
 
-    try
-    {
-        cryptor_->writeHandshakeBuffer(payload);
+            void AndroidAutoEntity::start(IAndroidAutoEntityEventHandler& eventHandler)
+            {
+                boost::asio::dispatch(strand_,
+                                      [this, self = this->shared_from_this(), eventHandler = &eventHandler]()
+                                      {
+                                          OPENAUTO_LOG(info) << "[AndroidAutoEntity] start.";
 
-        if(!cryptor_->doHandshake())
-        {
-            OPENAUTO_LOG(info) << "[AndroidAutoEntity] continue handshake.";
+                                          eventHandler_ = eventHandler;
+                                          std::for_each(serviceList_.begin(),
+                                                        serviceList_.end(),
+                                                        std::bind(&IService::start, std::placeholders::_1));
+                                          this->schedulePing();
 
-            auto handshakePromise = aasdk::channel::SendPromise::defer(strand_);
-            handshakePromise->then([]() {}, std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
-            controlServiceChannel_->sendHandshake(cryptor_->readHandshakeBuffer(), std::move(handshakePromise));
-        }
-        else
-        {
-            OPENAUTO_LOG(info) << "[AndroidAutoEntity] Auth completed.";
+                                          auto versionRequestPromise = aasdk::channel::SendPromise::defer(strand_);
+                                          versionRequestPromise->then([]() {},
+                                                                      std::bind(&AndroidAutoEntity::onChannelError,
+                                                                                this->shared_from_this(),
+                                                                                std::placeholders::_1));
+                                          controlServiceChannel_->sendVersionRequest(std::move(versionRequestPromise));
+                                          controlServiceChannel_->receive(this->shared_from_this());
+                                      });
+            }
 
-            aasdk::proto::messages::AuthCompleteIndication authCompleteIndication;
-            authCompleteIndication.set_status(aasdk::proto::enums::Status::OK);
+            void AndroidAutoEntity::stop()
+            {
+                boost::asio::dispatch(strand_,
+                                      [this, self = this->shared_from_this()]()
+                                      {
+                                          OPENAUTO_LOG(info) << "[AndroidAutoEntity] stop.";
 
-            auto authCompletePromise = aasdk::channel::SendPromise::defer(strand_);
-            authCompletePromise->then([]() {}, std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
-            controlServiceChannel_->sendAuthComplete(authCompleteIndication, std::move(authCompletePromise));
-        }
+                                          eventHandler_ = nullptr;
+                                          std::for_each(serviceList_.begin(),
+                                                        serviceList_.end(),
+                                                        std::bind(&IService::stop, std::placeholders::_1));
+                                          pinger_->cancel();
+                                          messenger_->stop();
+                                          transport_->stop();
+                                          cryptor_->deinit();
+                                      });
+            }
 
-        controlServiceChannel_->receive(this->shared_from_this());
-    }
-    catch(const aasdk::error::Error& e)
-    {
-        this->onChannelError(e);
-    }
-}
+            void AndroidAutoEntity::onVersionResponse(uint16_t majorCode,
+                                                      uint16_t minorCode,
+                                                      aasdk::proto::enums::VersionResponseStatus::Enum status)
+            {
+                OPENAUTO_LOG(info) << "[AndroidAutoEntity] version response, version: " << majorCode << "." << minorCode
+                                   << ", status: " << status;
 
-void AndroidAutoEntity::onServiceDiscoveryRequest(const aasdk::proto::messages::ServiceDiscoveryRequest& request)
-{
-    OPENAUTO_LOG(info) << "[AndroidAutoEntity] Discovery request, device name: " << request.device_name()
-                       << ", brand: " << request.device_brand();
+                if (status == aasdk::proto::enums::VersionResponseStatus::MISMATCH)
+                {
+                    OPENAUTO_LOG(error) << "[AndroidAutoEntity] version mismatch.";
+                    this->triggerQuit();
+                }
+                else
+                {
+                    OPENAUTO_LOG(info) << "[AndroidAutoEntity] Begin handshake.";
 
-    aasdk::proto::messages::ServiceDiscoveryResponse serviceDiscoveryResponse;
-    serviceDiscoveryResponse.mutable_channels()->Reserve(256);
-    serviceDiscoveryResponse.set_head_unit_name("OpenAuto");
-    serviceDiscoveryResponse.set_car_model("Universal");
-    serviceDiscoveryResponse.set_car_year("2018");
-    serviceDiscoveryResponse.set_car_serial("20180301");
-    serviceDiscoveryResponse.set_left_hand_drive_vehicle(configuration_->getHandednessOfTrafficType() == configuration::HandednessOfTrafficType::LEFT_HAND_DRIVE);
-    serviceDiscoveryResponse.set_headunit_manufacturer("f1x");
-    serviceDiscoveryResponse.set_headunit_model("OpenAuto Autoapp");
-    serviceDiscoveryResponse.set_sw_build("1");
-    serviceDiscoveryResponse.set_sw_version("1.0");
-    serviceDiscoveryResponse.set_can_play_native_media_during_vr(false);
-    serviceDiscoveryResponse.set_hide_clock(!configuration_->showClock());
+                    try
+                    {
+                        cryptor_->doHandshake();
 
-    std::for_each(serviceList_.begin(), serviceList_.end(), std::bind(&IService::fillFeatures, std::placeholders::_1, std::ref(serviceDiscoveryResponse)));
+                        auto handshakePromise = aasdk::channel::SendPromise::defer(strand_);
+                        handshakePromise->then([]() {},
+                                               std::bind(&AndroidAutoEntity::onChannelError,
+                                                         this->shared_from_this(),
+                                                         std::placeholders::_1));
+                        controlServiceChannel_->sendHandshake(cryptor_->readHandshakeBuffer(),
+                                                              std::move(handshakePromise));
+                        controlServiceChannel_->receive(this->shared_from_this());
+                    }
+                    catch (const aasdk::error::Error& e)
+                    {
+                        this->onChannelError(e);
+                    }
+                }
+            }
 
-    auto promise = aasdk::channel::SendPromise::defer(strand_);
-    promise->then([]() {}, std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
-    controlServiceChannel_->sendServiceDiscoveryResponse(serviceDiscoveryResponse, std::move(promise));
-    controlServiceChannel_->receive(this->shared_from_this());
-}
+            void AndroidAutoEntity::onHandshake(const aasdk::common::DataConstBuffer& payload)
+            {
+                OPENAUTO_LOG(info) << "[AndroidAutoEntity] Handshake, size: " << payload.size;
 
-void AndroidAutoEntity::onAudioFocusRequest(const aasdk::proto::messages::AudioFocusRequest& request)
-{
-    OPENAUTO_LOG(info) << "[AndroidAutoEntity] requested audio focus, type: " << request.audio_focus_type();
+                try
+                {
+                    cryptor_->writeHandshakeBuffer(payload);
 
-    aasdk::proto::enums::AudioFocusState::Enum audioFocusState =
-            request.audio_focus_type() == aasdk::proto::enums::AudioFocusType::RELEASE ? aasdk::proto::enums::AudioFocusState::LOSS
-                                                                                       : aasdk::proto::enums::AudioFocusState::GAIN;
+                    if (!cryptor_->doHandshake())
+                    {
+                        OPENAUTO_LOG(info) << "[AndroidAutoEntity] continue handshake.";
 
-    OPENAUTO_LOG(info) << "[AndroidAutoEntity] audio focus state: " << audioFocusState;
+                        auto handshakePromise = aasdk::channel::SendPromise::defer(strand_);
+                        handshakePromise->then([]() {},
+                                               std::bind(&AndroidAutoEntity::onChannelError,
+                                                         this->shared_from_this(),
+                                                         std::placeholders::_1));
+                        controlServiceChannel_->sendHandshake(cryptor_->readHandshakeBuffer(),
+                                                              std::move(handshakePromise));
+                    }
+                    else
+                    {
+                        OPENAUTO_LOG(info) << "[AndroidAutoEntity] Auth completed.";
 
-    aasdk::proto::messages::AudioFocusResponse response;
-    response.set_audio_focus_state(audioFocusState);
+                        aasdk::proto::messages::AuthCompleteIndication authCompleteIndication;
+                        authCompleteIndication.set_status(aasdk::proto::enums::Status::OK);
 
-    auto promise = aasdk::channel::SendPromise::defer(strand_);
-    promise->then([]() {}, std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
-    controlServiceChannel_->sendAudioFocusResponse(response, std::move(promise));
-    controlServiceChannel_->receive(this->shared_from_this());
-}
+                        auto authCompletePromise = aasdk::channel::SendPromise::defer(strand_);
+                        authCompletePromise->then([]() {},
+                                                  std::bind(&AndroidAutoEntity::onChannelError,
+                                                            this->shared_from_this(),
+                                                            std::placeholders::_1));
+                        controlServiceChannel_->sendAuthComplete(authCompleteIndication,
+                                                                 std::move(authCompletePromise));
+                    }
 
-void AndroidAutoEntity::onShutdownRequest(const aasdk::proto::messages::ShutdownRequest& request)
-{
-    OPENAUTO_LOG(info) << "[AndroidAutoEntity] Shutdown request, reason: " << request.reason();
+                    controlServiceChannel_->receive(this->shared_from_this());
+                }
+                catch (const aasdk::error::Error& e)
+                {
+                    this->onChannelError(e);
+                }
+            }
 
-    aasdk::proto::messages::ShutdownResponse response;
-    auto promise = aasdk::channel::SendPromise::defer(strand_);
-    promise->then(std::bind(&AndroidAutoEntity::triggerQuit, this->shared_from_this()),
-                  std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
+            void
+            AndroidAutoEntity::onServiceDiscoveryRequest(const aasdk::proto::messages::ServiceDiscoveryRequest& request)
+            {
+                OPENAUTO_LOG(info) << "[AndroidAutoEntity] Discovery request, device name: " << request.device_name()
+                                   << ", brand: " << request.device_brand();
 
-    controlServiceChannel_->sendShutdownResponse(response, std::move(promise));
-}
+                aasdk::proto::messages::ServiceDiscoveryResponse serviceDiscoveryResponse;
+                serviceDiscoveryResponse.mutable_channels()->Reserve(256);
+                serviceDiscoveryResponse.set_head_unit_name("OpenAuto");
+                serviceDiscoveryResponse.set_car_model("Universal");
+                serviceDiscoveryResponse.set_car_year("2018");
+                serviceDiscoveryResponse.set_car_serial("20180301");
+                serviceDiscoveryResponse.set_left_hand_drive_vehicle(
+                    configuration_->getHandednessOfTrafficType()
+                    == configuration::HandednessOfTrafficType::LEFT_HAND_DRIVE);
+                serviceDiscoveryResponse.set_headunit_manufacturer("f1x");
+                serviceDiscoveryResponse.set_headunit_model("OpenAuto Autoapp");
+                serviceDiscoveryResponse.set_sw_build("1");
+                serviceDiscoveryResponse.set_sw_version("1.0");
+                serviceDiscoveryResponse.set_can_play_native_media_during_vr(false);
+                serviceDiscoveryResponse.set_hide_clock(!configuration_->showClock());
 
-void AndroidAutoEntity::onShutdownResponse(const aasdk::proto::messages::ShutdownResponse&)
-{
-    OPENAUTO_LOG(info) << "[AndroidAutoEntity] Shutdown response ";
-    this->triggerQuit();
-}
+                std::for_each(
+                    serviceList_.begin(),
+                    serviceList_.end(),
+                    std::bind(&IService::fillFeatures, std::placeholders::_1, std::ref(serviceDiscoveryResponse)));
 
-void AndroidAutoEntity::onNavigationFocusRequest(const aasdk::proto::messages::NavigationFocusRequest& request)
-{
-    OPENAUTO_LOG(info) << "[AndroidAutoEntity] navigation focus request, type: " << request.type();
+                auto promise = aasdk::channel::SendPromise::defer(strand_);
+                promise->then(
+                    []() {},
+                    std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
+                controlServiceChannel_->sendServiceDiscoveryResponse(serviceDiscoveryResponse, std::move(promise));
+                controlServiceChannel_->receive(this->shared_from_this());
+            }
 
-    aasdk::proto::messages::NavigationFocusResponse response;
-    response.set_type(2);
+            void AndroidAutoEntity::onAudioFocusRequest(const aasdk::proto::messages::AudioFocusRequest& request)
+            {
+                OPENAUTO_LOG(info) << "[AndroidAutoEntity] requested audio focus, type: " << request.audio_focus_type();
 
-    auto promise = aasdk::channel::SendPromise::defer(strand_);
-    promise->then([]() {}, std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
-    controlServiceChannel_->sendNavigationFocusResponse(response, std::move(promise));
-    controlServiceChannel_->receive(this->shared_from_this());
-}
+                aasdk::proto::enums::AudioFocusState::Enum audioFocusState =
+                    request.audio_focus_type() == aasdk::proto::enums::AudioFocusType::RELEASE
+                        ? aasdk::proto::enums::AudioFocusState::LOSS
+                        : aasdk::proto::enums::AudioFocusState::GAIN;
 
-void AndroidAutoEntity::onPingResponse(const aasdk::proto::messages::PingResponse&)
-{
-    pinger_->pong();
-    controlServiceChannel_->receive(this->shared_from_this());
-}
+                OPENAUTO_LOG(info) << "[AndroidAutoEntity] audio focus state: " << audioFocusState;
 
-void AndroidAutoEntity::onChannelError(const aasdk::error::Error& e)
-{
-    OPENAUTO_LOG(error) << "[AndroidAutoEntity] channel error: " << e.what();
-    this->triggerQuit();
-}
+                aasdk::proto::messages::AudioFocusResponse response;
+                response.set_audio_focus_state(audioFocusState);
 
-void AndroidAutoEntity::triggerQuit()
-{
-    if(eventHandler_ != nullptr)
-    {
-        eventHandler_->onAndroidAutoQuit();
-    }
-}
+                auto promise = aasdk::channel::SendPromise::defer(strand_);
+                promise->then(
+                    []() {},
+                    std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
+                controlServiceChannel_->sendAudioFocusResponse(response, std::move(promise));
+                controlServiceChannel_->receive(this->shared_from_this());
+            }
 
-void AndroidAutoEntity::schedulePing()
-{
-    auto promise = IPinger::Promise::defer(strand_);
-    promise->then([this, self = this->shared_from_this()]() {
-        this->sendPing();
-        this->schedulePing();
-    },
-    [this, self = this->shared_from_this()](auto error) {
-        if(error != aasdk::error::ErrorCode::OPERATION_ABORTED &&
-           error != aasdk::error::ErrorCode::OPERATION_IN_PROGRESS)
-        {
-            OPENAUTO_LOG(error) << "[AndroidAutoEntity] ping timer exceeded.";
-            this->triggerQuit();
-        }
-    });
+            void AndroidAutoEntity::onShutdownRequest(const aasdk::proto::messages::ShutdownRequest& request)
+            {
+                OPENAUTO_LOG(info) << "[AndroidAutoEntity] Shutdown request, reason: " << request.reason();
 
-    pinger_->ping(std::move(promise));
-}
+                aasdk::proto::messages::ShutdownResponse response;
+                auto promise = aasdk::channel::SendPromise::defer(strand_);
+                promise->then(
+                    std::bind(&AndroidAutoEntity::triggerQuit, this->shared_from_this()),
+                    std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
 
-void AndroidAutoEntity::sendPing()
-{
-    auto promise = aasdk::channel::SendPromise::defer(strand_);
-    promise->then([]() {}, std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
+                controlServiceChannel_->sendShutdownResponse(response, std::move(promise));
+            }
 
-    aasdk::proto::messages::PingRequest request;
-    const auto timestamp = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now().time_since_epoch());
-    request.set_timestamp(timestamp.count());
-    controlServiceChannel_->sendPingRequest(request, std::move(promise));
-}
+            void AndroidAutoEntity::onShutdownResponse(const aasdk::proto::messages::ShutdownResponse&)
+            {
+                OPENAUTO_LOG(info) << "[AndroidAutoEntity] Shutdown response ";
+                this->triggerQuit();
+            }
 
-}
-}
-}
-}
+            void
+            AndroidAutoEntity::onNavigationFocusRequest(const aasdk::proto::messages::NavigationFocusRequest& request)
+            {
+                OPENAUTO_LOG(info) << "[AndroidAutoEntity] navigation focus request, type: " << request.type();
+
+                aasdk::proto::messages::NavigationFocusResponse response;
+                response.set_type(2);
+
+                auto promise = aasdk::channel::SendPromise::defer(strand_);
+                promise->then(
+                    []() {},
+                    std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
+                controlServiceChannel_->sendNavigationFocusResponse(response, std::move(promise));
+                controlServiceChannel_->receive(this->shared_from_this());
+            }
+
+            void AndroidAutoEntity::onPingResponse(const aasdk::proto::messages::PingResponse&)
+            {
+                pinger_->pong();
+                controlServiceChannel_->receive(this->shared_from_this());
+            }
+
+            void AndroidAutoEntity::onChannelError(const aasdk::error::Error& e)
+            {
+                OPENAUTO_LOG(error) << "[AndroidAutoEntity] channel error: " << e.what();
+                this->triggerQuit();
+            }
+
+            void AndroidAutoEntity::triggerQuit()
+            {
+                if (eventHandler_ != nullptr)
+                {
+                    eventHandler_->onAndroidAutoQuit();
+                }
+            }
+
+            void AndroidAutoEntity::schedulePing()
+            {
+                auto promise = IPinger::Promise::defer(strand_);
+                promise->then(
+                    [this, self = this->shared_from_this()]()
+                    {
+                        this->sendPing();
+                        this->schedulePing();
+                    },
+                    [this, self = this->shared_from_this()](auto error)
+                    {
+                        if (error != aasdk::error::ErrorCode::OPERATION_ABORTED
+                            && error != aasdk::error::ErrorCode::OPERATION_IN_PROGRESS)
+                        {
+                            OPENAUTO_LOG(error) << "[AndroidAutoEntity] ping timer exceeded.";
+                            this->triggerQuit();
+                        }
+                    });
+
+                pinger_->ping(std::move(promise));
+            }
+
+            void AndroidAutoEntity::sendPing()
+            {
+                auto promise = aasdk::channel::SendPromise::defer(strand_);
+                promise->then(
+                    []() {},
+                    std::bind(&AndroidAutoEntity::onChannelError, this->shared_from_this(), std::placeholders::_1));
+
+                aasdk::proto::messages::PingRequest request;
+                const auto timestamp = std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::high_resolution_clock::now().time_since_epoch());
+                request.set_timestamp(timestamp.count());
+                controlServiceChannel_->sendPingRequest(request, std::move(promise));
+            }
+
+        } // namespace service
+    } // namespace autoapp
+} // namespace openauto
+} // namespace f1x

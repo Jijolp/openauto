@@ -12,32 +12,35 @@
  */
 
 #include <boost/test/unit_test.hpp>
-#include <memory>
 #include <f1x/openauto/autoapp/Projection/CanManager.hpp>
 #include <f1x/openauto/autoapp/Projection/IInputDeviceEventHandler.hpp>
 #include <f1x/openauto/autoapp/Projection/InputEvent.hpp>
+#include <memory>
 
 using namespace f1x::openauto::autoapp::projection;
 
-namespace {
+namespace
+{
 
-class MockHandler : public IInputDeviceEventHandler {
-public:
-    MockHandler(int id) : id_(id), buttonEvents_(0), touchEvents_(0) {}
-
-    void onButtonEvent(const ButtonEvent&) override {
-        buttonEvents_++;
+class MockHandler : public IInputDeviceEventHandler
+{
+  public:
+    MockHandler(int id)
+        : id_(id)
+        , buttonEvents_(0)
+        , touchEvents_(0)
+    {
     }
 
-    void onTouchEvent(const TouchEvent&) override {
-        touchEvents_++;
-    }
+    void onButtonEvent(const ButtonEvent&) override { buttonEvents_++; }
+
+    void onTouchEvent(const TouchEvent&) override { touchEvents_++; }
 
     int id() const { return id_; }
     int buttonEvents() const { return buttonEvents_; }
     int touchEvents() const { return touchEvents_; }
 
-private:
+  private:
     int id_;
     int buttonEvents_;
     int touchEvents_;
@@ -91,7 +94,7 @@ BOOST_AUTO_TEST_CASE(UnregisterNonExistentHandler_NoCrash)
     boost::asio::io_context ioService;
     CanManager manager(ioService);
 
-    CanManager::RegistrationToken token{999};
+    CanManager::RegistrationToken token {999};
     manager.unregisterButtonHandler(token);
 
     BOOST_CHECK(true);

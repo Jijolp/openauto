@@ -12,28 +12,36 @@
  */
 
 #include <boost/test/unit_test.hpp>
-#include <QJsonObject>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QFile>
-#include <QTemporaryFile>
 #include <f1x/openauto/autoapp/Projection/CanBridge.hpp>
 #include <f1x/openauto/autoapp/Projection/IInputDeviceEventHandler.hpp>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QTemporaryFile>
 #include <aasdk_proto/ButtonCodeEnum.pb.h>
 
 using namespace f1x::openauto::autoapp::projection;
 using namespace f1x::aasdk::proto::enums;
 
-namespace {
+namespace
+{
 
 // Minimal handler for CanBridge construction
-class DummyHandler : public IInputDeviceEventHandler {
-public:
+class DummyHandler : public IInputDeviceEventHandler
+{
+  public:
     void onButtonEvent(const ButtonEvent&) override {}
     void onTouchEvent(const TouchEvent&) override {}
 };
 
-QJsonObject makeButtonBinding(const QString& name, uint32_t canId, uint8_t byte, uint8_t mask, uint8_t press, uint8_t release, const QString& aaButton)
+QJsonObject makeButtonBinding(const QString& name,
+                              uint32_t canId,
+                              uint8_t byte,
+                              uint8_t mask,
+                              uint8_t press,
+                              uint8_t release,
+                              const QString& aaButton)
 {
     QJsonObject obj;
     obj["name"] = name;
@@ -95,7 +103,8 @@ QJsonObject makeRpm(uint32_t canId, uint8_t byte, double factor)
     return obj;
 }
 
-struct TempFileGuard {
+struct TempFileGuard
+{
     QTemporaryFile* file = nullptr;
     ~TempFileGuard() { delete file; }
 };

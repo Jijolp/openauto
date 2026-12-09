@@ -16,10 +16,10 @@
 *  along with openauto. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <QApplication>
 #include <f1x/openauto/Common/Log.hpp>
-#include <f1x/openauto/btservice/AndroidBluetoothService.hpp>
 #include <f1x/openauto/btservice/AndroidBluetoothServer.hpp>
+#include <f1x/openauto/btservice/AndroidBluetoothService.hpp>
+#include <QApplication>
 
 namespace btservice = f1x::openauto::btservice;
 
@@ -31,7 +31,7 @@ int main(int argc, char* argv[])
     const uint16_t portNumber = 5000;
 
     btservice::AndroidBluetoothServer androidBluetoothServer;
-    if(!androidBluetoothServer.start(address, portNumber))
+    if (!androidBluetoothServer.start(address, portNumber))
     {
         OPENAUTO_LOG(error) << "[btservice] Server start failed.";
         return 2;
@@ -41,7 +41,7 @@ int main(int argc, char* argv[])
                        << ", port: " << portNumber;
 
     btservice::AndroidBluetoothService androidBluetoothService(portNumber);
-    if(!androidBluetoothService.registerService(address))
+    if (!androidBluetoothService.registerService(address))
     {
         OPENAUTO_LOG(error) << "[btservice] Service registration failed.";
         return 1;

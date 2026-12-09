@@ -23,160 +23,177 @@ namespace f1x
 {
 namespace openauto
 {
-namespace autoapp
-{
-namespace service
-{
-
-AudioService::AudioService(boost::asio::io_context& ioService, aasdk::channel::av::IAudioServiceChannel::Pointer channel, projection::IAudioOutput::Pointer audioOutput)
-    : strand_(ioService)
-    , channel_(std::move(channel))
-    , audioOutput_(std::move(audioOutput))
-    , session_(-1)
-{
-
-}
-
-void AudioService::start()
-{
-    boost::asio::dispatch(strand_, [this, self = this->shared_from_this()]() {
-        OPENAUTO_LOG(info) << "[AudioService] start, channel: " << aasdk::messenger::channelIdToString(channel_->getId());
-        channel_->receive(this->shared_from_this());
-    });
-}
-
-void AudioService::stop()
-{
-    boost::asio::dispatch(strand_, [this, self = this->shared_from_this()]() {
-        OPENAUTO_LOG(info) << "[AudioService] stop, channel: " << aasdk::messenger::channelIdToString(channel_->getId());
-        audioOutput_->stop();
-    });
-}
-
-void AudioService::fillFeatures(aasdk::proto::messages::ServiceDiscoveryResponse& response)
-{
-    OPENAUTO_LOG(info) << "[AudioService] fill features, channel: " << aasdk::messenger::channelIdToString(channel_->getId());
-
-    auto* channelDescriptor = response.add_channels();
-    channelDescriptor->set_channel_id(static_cast<uint32_t>(channel_->getId()));
-
-    auto* audioChannel = channelDescriptor->mutable_av_channel();
-    audioChannel->set_stream_type(aasdk::proto::enums::AVStreamType::AUDIO);
-
-    switch(channel_->getId())
+    namespace autoapp
     {
-    case aasdk::messenger::ChannelId::SYSTEM_AUDIO:
-        audioChannel->set_audio_type(aasdk::proto::enums::AudioType::SYSTEM);
-        break;
+        namespace service
+        {
 
-    case aasdk::messenger::ChannelId::MEDIA_AUDIO:
-        audioChannel->set_audio_type(aasdk::proto::enums::AudioType::MEDIA);
-        break;
+            AudioService::AudioService(boost::asio::io_context& ioService,
+                                       aasdk::channel::av::IAudioServiceChannel::Pointer channel,
+                                       projection::IAudioOutput::Pointer audioOutput)
+                : strand_(ioService)
+                , channel_(std::move(channel))
+                , audioOutput_(std::move(audioOutput))
+                , session_(-1)
+            {
+            }
 
-    case aasdk::messenger::ChannelId::SPEECH_AUDIO:
-        audioChannel->set_audio_type(aasdk::proto::enums::AudioType::SPEECH);
-        break;
-    default:
-        break;
-    }
+            void AudioService::start()
+            {
+                boost::asio::dispatch(strand_,
+                                      [this, self = this->shared_from_this()]()
+                                      {
+                                          OPENAUTO_LOG(info) << "[AudioService] start, channel: "
+                                                             << aasdk::messenger::channelIdToString(channel_->getId());
+                                          channel_->receive(this->shared_from_this());
+                                      });
+            }
 
-    audioChannel->set_available_while_in_call(true);
+            void AudioService::stop()
+            {
+                boost::asio::dispatch(strand_,
+                                      [this, self = this->shared_from_this()]()
+                                      {
+                                          OPENAUTO_LOG(info) << "[AudioService] stop, channel: "
+                                                             << aasdk::messenger::channelIdToString(channel_->getId());
+                                          audioOutput_->stop();
+                                      });
+            }
 
-    auto* audioConfig = audioChannel->add_audio_configs();
-    audioConfig->set_sample_rate(audioOutput_->getSampleRate());
-    audioConfig->set_bit_depth(audioOutput_->getSampleSize());
-    audioConfig->set_channel_count(audioOutput_->getChannelCount());
-}
+            void AudioService::fillFeatures(aasdk::proto::messages::ServiceDiscoveryResponse& response)
+            {
+                OPENAUTO_LOG(info) << "[AudioService] fill features, channel: "
+                                   << aasdk::messenger::channelIdToString(channel_->getId());
 
-void AudioService::onChannelOpenRequest(const aasdk::proto::messages::ChannelOpenRequest& request)
-{
-    OPENAUTO_LOG(info) << "[AudioService] open request"
-                       << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId())
-                       << ", priority: " << request.priority();
+                auto* channelDescriptor = response.add_channels();
+                channelDescriptor->set_channel_id(static_cast<uint32_t>(channel_->getId()));
 
-    OPENAUTO_LOG(debug) << "[AudioService] channel: " << aasdk::messenger::channelIdToString(channel_->getId())
-                        << " audio output sample rate: " << audioOutput_->getSampleRate()
-                        << ", sample size: " << audioOutput_->getSampleSize()
-                        << ", channel count: " << audioOutput_->getChannelCount();
+                auto* audioChannel = channelDescriptor->mutable_av_channel();
+                audioChannel->set_stream_type(aasdk::proto::enums::AVStreamType::AUDIO);
 
-    const aasdk::proto::enums::Status::Enum status = audioOutput_->open() ? aasdk::proto::enums::Status::OK : aasdk::proto::enums::Status::FAIL;
-    OPENAUTO_LOG(info) << "[AudioService] open status: " << status
-                       << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId());
+                switch (channel_->getId())
+                {
+                    case aasdk::messenger::ChannelId::SYSTEM_AUDIO:
+                        audioChannel->set_audio_type(aasdk::proto::enums::AudioType::SYSTEM);
+                        break;
 
-    aasdk::proto::messages::ChannelOpenResponse response;
-    response.set_status(status);
+                    case aasdk::messenger::ChannelId::MEDIA_AUDIO:
+                        audioChannel->set_audio_type(aasdk::proto::enums::AudioType::MEDIA);
+                        break;
 
-    auto promise = aasdk::channel::SendPromise::defer(strand_);
-    promise->then([]() {}, std::bind(&AudioService::onChannelError, this->shared_from_this(), std::placeholders::_1));
-    channel_->sendChannelOpenResponse(response, std::move(promise));
-    channel_->receive(this->shared_from_this());
-}
+                    case aasdk::messenger::ChannelId::SPEECH_AUDIO:
+                        audioChannel->set_audio_type(aasdk::proto::enums::AudioType::SPEECH);
+                        break;
+                    default:
+                        break;
+                }
 
-void AudioService::onAVChannelSetupRequest(const aasdk::proto::messages::AVChannelSetupRequest& request)
-{
-    OPENAUTO_LOG(info) << "[AudioService] setup request"
-                       << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId())
-                       << ", config index: " << request.config_index();
-    const aasdk::proto::enums::AVChannelSetupStatus::Enum status = aasdk::proto::enums::AVChannelSetupStatus::OK;
-    OPENAUTO_LOG(info) << "[AudioService] setup status: " << status
-                       << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId());
+                audioChannel->set_available_while_in_call(true);
 
-    aasdk::proto::messages::AVChannelSetupResponse response;
-    response.set_media_status(status);
-    response.set_max_unacked(1);
-    response.add_configs(0);
+                auto* audioConfig = audioChannel->add_audio_configs();
+                audioConfig->set_sample_rate(audioOutput_->getSampleRate());
+                audioConfig->set_bit_depth(audioOutput_->getSampleSize());
+                audioConfig->set_channel_count(audioOutput_->getChannelCount());
+            }
 
-    auto promise = aasdk::channel::SendPromise::defer(strand_);
-    promise->then([]() {}, std::bind(&AudioService::onChannelError, this->shared_from_this(), std::placeholders::_1));
-    channel_->sendAVChannelSetupResponse(response, std::move(promise));
-    channel_->receive(this->shared_from_this());
-}
+            void AudioService::onChannelOpenRequest(const aasdk::proto::messages::ChannelOpenRequest& request)
+            {
+                OPENAUTO_LOG(info) << "[AudioService] open request"
+                                   << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId())
+                                   << ", priority: " << request.priority();
 
-void AudioService::onAVChannelStartIndication(const aasdk::proto::messages::AVChannelStartIndication& indication)
-{
-    OPENAUTO_LOG(info) << "[AudioService] start indication"
-                       << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId())
-                       << ", session: " << indication.session();
-    session_ = indication.session();
-    audioOutput_->start();
-    channel_->receive(this->shared_from_this());
-}
+                OPENAUTO_LOG(debug) << "[AudioService] channel: "
+                                    << aasdk::messenger::channelIdToString(channel_->getId())
+                                    << " audio output sample rate: " << audioOutput_->getSampleRate()
+                                    << ", sample size: " << audioOutput_->getSampleSize()
+                                    << ", channel count: " << audioOutput_->getChannelCount();
 
-void AudioService::onAVChannelStopIndication(const aasdk::proto::messages::AVChannelStopIndication& indication)
-{
-    OPENAUTO_LOG(info) << "[AudioService] stop indication"
-                       << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId())
-                       << ", session: " << session_;
-    session_ = -1;
-    audioOutput_->suspend();
-    channel_->receive(this->shared_from_this());
-}
+                const aasdk::proto::enums::Status::Enum status =
+                    audioOutput_->open() ? aasdk::proto::enums::Status::OK : aasdk::proto::enums::Status::FAIL;
+                OPENAUTO_LOG(info) << "[AudioService] open status: " << status
+                                   << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId());
 
-void AudioService::onAVMediaWithTimestampIndication(aasdk::messenger::Timestamp::ValueType timestamp, const aasdk::common::DataConstBuffer& buffer)
-{
-    audioOutput_->write(timestamp, buffer);
-    aasdk::proto::messages::AVMediaAckIndication indication;
-    indication.set_session(session_);
-    indication.set_value(1);
+                aasdk::proto::messages::ChannelOpenResponse response;
+                response.set_status(status);
 
-    auto promise = aasdk::channel::SendPromise::defer(strand_);
-    promise->then([]() {}, std::bind(&AudioService::onChannelError, this->shared_from_this(), std::placeholders::_1));
-    channel_->sendAVMediaAckIndication(indication, std::move(promise));
-    channel_->receive(this->shared_from_this());
-}
+                auto promise = aasdk::channel::SendPromise::defer(strand_);
+                promise->then(
+                    []() {}, std::bind(&AudioService::onChannelError, this->shared_from_this(), std::placeholders::_1));
+                channel_->sendChannelOpenResponse(response, std::move(promise));
+                channel_->receive(this->shared_from_this());
+            }
 
-void AudioService::onAVMediaIndication(const aasdk::common::DataConstBuffer& buffer)
-{
-    this->onAVMediaWithTimestampIndication(0, buffer);
-}
+            void AudioService::onAVChannelSetupRequest(const aasdk::proto::messages::AVChannelSetupRequest& request)
+            {
+                OPENAUTO_LOG(info) << "[AudioService] setup request"
+                                   << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId())
+                                   << ", config index: " << request.config_index();
+                const aasdk::proto::enums::AVChannelSetupStatus::Enum status =
+                    aasdk::proto::enums::AVChannelSetupStatus::OK;
+                OPENAUTO_LOG(info) << "[AudioService] setup status: " << status
+                                   << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId());
 
-void AudioService::onChannelError(const aasdk::error::Error& e)
-{
-    OPENAUTO_LOG(error) << "[AudioService] channel error: " << e.what()
-                        << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId());
-}
+                aasdk::proto::messages::AVChannelSetupResponse response;
+                response.set_media_status(status);
+                response.set_max_unacked(1);
+                response.add_configs(0);
 
-}
-}
-}
-}
+                auto promise = aasdk::channel::SendPromise::defer(strand_);
+                promise->then(
+                    []() {}, std::bind(&AudioService::onChannelError, this->shared_from_this(), std::placeholders::_1));
+                channel_->sendAVChannelSetupResponse(response, std::move(promise));
+                channel_->receive(this->shared_from_this());
+            }
+
+            void
+            AudioService::onAVChannelStartIndication(const aasdk::proto::messages::AVChannelStartIndication& indication)
+            {
+                OPENAUTO_LOG(info) << "[AudioService] start indication"
+                                   << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId())
+                                   << ", session: " << indication.session();
+                session_ = indication.session();
+                audioOutput_->start();
+                channel_->receive(this->shared_from_this());
+            }
+
+            void
+            AudioService::onAVChannelStopIndication(const aasdk::proto::messages::AVChannelStopIndication& indication)
+            {
+                OPENAUTO_LOG(info) << "[AudioService] stop indication"
+                                   << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId())
+                                   << ", session: " << session_;
+                session_ = -1;
+                audioOutput_->suspend();
+                channel_->receive(this->shared_from_this());
+            }
+
+            void AudioService::onAVMediaWithTimestampIndication(aasdk::messenger::Timestamp::ValueType timestamp,
+                                                                const aasdk::common::DataConstBuffer& buffer)
+            {
+                audioOutput_->write(timestamp, buffer);
+                aasdk::proto::messages::AVMediaAckIndication indication;
+                indication.set_session(session_);
+                indication.set_value(1);
+
+                auto promise = aasdk::channel::SendPromise::defer(strand_);
+                promise->then(
+                    []() {}, std::bind(&AudioService::onChannelError, this->shared_from_this(), std::placeholders::_1));
+                channel_->sendAVMediaAckIndication(indication, std::move(promise));
+                channel_->receive(this->shared_from_this());
+            }
+
+            void AudioService::onAVMediaIndication(const aasdk::common::DataConstBuffer& buffer)
+            {
+                this->onAVMediaWithTimestampIndication(0, buffer);
+            }
+
+            void AudioService::onChannelError(const aasdk::error::Error& e)
+            {
+                OPENAUTO_LOG(error) << "[AudioService] channel error: " << e.what()
+                                    << ", channel: " << aasdk::messenger::channelIdToString(channel_->getId());
+            }
+
+        } // namespace service
+    } // namespace autoapp
+} // namespace openauto
+} // namespace f1x

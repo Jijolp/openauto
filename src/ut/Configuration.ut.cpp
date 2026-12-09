@@ -12,12 +12,12 @@
  */
 
 #include <boost/test/unit_test.hpp>
-#include <QTemporaryDir>
+#include <f1x/openauto/autoapp/Configuration/Configuration.hpp>
 #include <QDir>
+#include <QTemporaryDir>
+#include <aasdk_proto/ButtonCodeEnum.pb.h>
 #include <aasdk_proto/VideoFPSEnum.pb.h>
 #include <aasdk_proto/VideoResolutionEnum.pb.h>
-#include <aasdk_proto/ButtonCodeEnum.pb.h>
-#include <f1x/openauto/autoapp/Configuration/Configuration.hpp>
 
 using namespace f1x::openauto::autoapp::configuration;
 using namespace f1x::aasdk::proto::enums;
