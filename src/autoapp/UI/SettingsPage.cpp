@@ -197,13 +197,16 @@ namespace openauto
                 saveButton_->setMinimumWidth(120);
                 connect(saveButton_, &QPushButton::clicked, this, &SettingsPage::onSave);
 
-                // Layout: backButton | cancelButton | stretch | dirty | stretch | saveButton
-                actionBarLayout_->addWidget(backButton_);
+                // Layout: cancelButton | stretch | dirty | stretch | saveButton
+                // backButton (chevron) added dynamically in detail view only
                 actionBarLayout_->addWidget(cancelButton_);
                 actionBarLayout_->addStretch();
                 actionBarLayout_->addWidget(dirtyIndicator_);
                 actionBarLayout_->addStretch();
                 actionBarLayout_->addWidget(saveButton_);
+
+                // Initially hide backButton (not in layout)
+                backButton_->hide();
 
                 mainLayout_->addWidget(actionBar_);
             }
@@ -354,20 +357,30 @@ namespace openauto
             void SettingsPage::updateActionBarForView(ViewMode mode)
             {
                 bool isDetail = (mode == VIEW_DETAIL);
-                backButton_->setVisible(isDetail);
                 cancelButton_->setVisible(true);
-                saveButton_->setVisible(true); // Save in both views
+                saveButton_->setVisible(true);
                 dirtyIndicator_->setVisible(isDirty_);
 
-                // Just use visibility — layout automatically collapses/expands space for hidden widgets
                 if (isDetail)
                 {
+                    // Insert backButton at position 0 (leftmost)
+                    if (actionBarLayout_->indexOf(backButton_) == -1)
+                    {
+                        actionBarLayout_->insertWidget(0, backButton_);
+                    }
+                    backButton_->show();
                     backButton_->setToolTip(QStringLiteral("Retour aux catégories"));
                     cancelButton_->setText(QStringLiteral("Retour"));
                     saveButton_->setText(QStringLiteral("Enregistrer"));
                 }
                 else
                 {
+                    // Remove backButton from layout completely
+                    if (actionBarLayout_->indexOf(backButton_) != -1)
+                    {
+                        actionBarLayout_->removeWidget(backButton_);
+                    }
+                    backButton_->hide();
                     cancelButton_->setText(QStringLiteral("Retour"));
                     saveButton_->setText(QStringLiteral("Enregistrer"));
                 }
