@@ -319,14 +319,13 @@ void SettingsPage::updateActionBarForView(ViewMode mode)
     bool isDetail = (mode == VIEW_DETAIL);
     backButton_->setVisible(isDetail);
     cancelButton_->setVisible(true);
-    saveButton_->setVisible(true);
+    saveButton_->setVisible(!isDetail);  // Save only in categories view
     dirtyIndicator_->setVisible(isDirty_);
 
     if(isDetail)
     {
         backButton_->setToolTip(QStringLiteral("Retour aux catégories"));
         cancelButton_->setText(QStringLiteral("Retour"));
-        saveButton_->setText(QStringLiteral("Enregistrer"));
     }
     else
     {
@@ -348,38 +347,7 @@ void SettingsPage::loadCategoryIntoDetail(int categoryIndex)
     auto* detailView = detailViews_[categoryIndex];
     detailView->clear();
 
-    const auto& info = CATEGORIES[categoryIndex];
     Category cat = static_cast<Category>(categoryIndex);
-
-    // Category title row
-    auto* titleRow = new QWidget();
-    auto* titleLayout = new QHBoxLayout(titleRow);
-    titleLayout->setContentsMargins(0, 0, 0, 0);
-    titleLayout->setSpacing(12);
-
-    // Back chevron + title
-    QLabel* iconLabel = new QLabel(titleRow);
-    iconLabel->setFixedSize(32, 32);
-    QString iconPath = QCoreApplication::applicationDirPath() + QStringLiteral("/../assets/icons/") + info.iconName + QStringLiteral(".svg");
-    if(QFile::exists(iconPath))
-    {
-        QSvgRenderer renderer(iconPath);
-        QPixmap pixmap(32, 32);
-        pixmap.fill(Qt::transparent);
-        QPainter painter(&pixmap);
-        renderer.render(&painter, QRectF(0, 0, 32, 32));
-        iconLabel->setPixmap(pixmap);
-    }
-
-    QLabel* titleLabel = new QLabel(info.title, titleRow);
-    titleLabel->setObjectName(QStringLiteral("settingsDetailTitle"));
-    titleLabel->setStyleSheet(QStringLiteral("font-size: 24px; font-weight: 600; color: #F5F5F5;"));
-
-    titleLayout->addWidget(iconLabel);
-    titleLayout->addWidget(titleLabel);
-    titleLayout->addStretch();
-
-    detailView->contentLayout()->insertWidget(0, titleRow);
 
     // Build rows based on category
     switch(cat)
