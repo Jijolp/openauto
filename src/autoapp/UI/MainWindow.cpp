@@ -175,7 +175,9 @@ MainWindow::MainWindow(QWidget* embeddedSettings, QWidget *parent)
     statusBar_->setTitle(QString());
 
     HuEvents::setVideoHost(aaPage_);
+    HuEvents::updateVideoHostGeometry();
     HuEvents::setStatusBar(statusBar_);
+    HuEvents::updateStatusBarGeometry();
 
     // Phase 2: Hide the old SettingsWindow (embeddedSettings_) completely
     // It's only used as a bridge to IConfiguration via SettingsPage
@@ -210,6 +212,7 @@ MainWindow::MainWindow(QWidget* embeddedSettings, QWidget *parent)
                       (UiConstants::AA_FLOAT_BUTTON_SIZE - UiConstants::AA_FLOAT_ICON_SIZE) / 2);
     clusterLayout->addWidget(aaHomeButton_);
     HuEvents::setAaOverlay(aaCluster_);
+    HuEvents::updateAaOverlayGeometry();
     connect(aaHomeButton_, &QPushButton::clicked, this, &MainWindow::showHomePage);
     connect(aaHomeButton_, &QPushButton::pressed, this, [this]() {
         if(aaHomeLogo_ != nullptr) { aaHomeLogo_->setActive(true); }
@@ -960,6 +963,9 @@ void MainWindow::resizeEvent(QResizeEvent* event)
     QMainWindow::resizeEvent(event);
     this->layoutStatusOverlay();
     this->layoutAaCluster();
+    HuEvents::updateVideoHostGeometry();
+    HuEvents::updateStatusBarGeometry();
+    HuEvents::updateAaOverlayGeometry();
     if(splash_ != nullptr && splash_->isVisible())
     {
         splash_->setGeometry(this->rect());

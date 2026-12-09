@@ -23,6 +23,14 @@ std::atomic<bool> HuEvents::aaPageActive_{false};
 std::atomic<bool> HuEvents::splashActive_{false};
 std::atomic<bool> HuEvents::screenOffActive_{false};
 
+// Cached geometries
+std::mutex HuEvents::videoHostGeometryMutex_;
+QRect HuEvents::videoHostGeometryCache_;
+std::mutex HuEvents::statusBarGeometryMutex_;
+QRect HuEvents::statusBarGeometryCache_;
+std::mutex HuEvents::aaOverlayGeometryMutex_;
+QRect HuEvents::aaOverlayGeometryCache_;
+
 HuEvents::HuEvents()
     : QObject(nullptr)
 {
@@ -97,12 +105,20 @@ QWidget* HuEvents::videoHost()
 
 QRect HuEvents::videoHostGeometry()
 {
+    std::lock_guard<std::mutex> lock(videoHostGeometryMutex_);
+    return videoHostGeometryCache_;
+}
+
+void HuEvents::updateVideoHostGeometry()
+{
     QWidget* host = videoHost_;
-    if(host == nullptr)
+    QRect geom;
+    if(host != nullptr)
     {
-        return QRect();
+        geom = QRect(host->mapToGlobal(QPoint(0, 0)), host->size());
     }
-    return QRect(host->mapToGlobal(QPoint(0, 0)), host->size());
+    std::lock_guard<std::mutex> lock(videoHostGeometryMutex_);
+    videoHostGeometryCache_ = geom;
 }
 
 void HuEvents::setStatusBar(QWidget* bar)
@@ -129,12 +145,20 @@ bool HuEvents::isStatusBarChild(const QObject* obj)
 
 QRect HuEvents::statusBarGeometry()
 {
+    std::lock_guard<std::mutex> lock(statusBarGeometryMutex_);
+    return statusBarGeometryCache_;
+}
+
+void HuEvents::updateStatusBarGeometry()
+{
     const QWidget* bar = statusBar_;
-    if(bar == nullptr || !bar->isVisible())
+    QRect geom;
+    if(bar != nullptr && bar->isVisible())
     {
-        return QRect();
+        geom = QRect(bar->mapToGlobal(QPoint(0, 0)), bar->size());
     }
-    return QRect(bar->mapToGlobal(QPoint(0, 0)), bar->size());
+    std::lock_guard<std::mutex> lock(statusBarGeometryMutex_);
+    statusBarGeometryCache_ = geom;
 }
 
 void HuEvents::setAaOverlay(QWidget* overlay)
@@ -161,12 +185,20 @@ bool HuEvents::isAaOverlayChild(const QObject* obj)
 
 QRect HuEvents::aaOverlayGeometry()
 {
+    std::lock_guard<std::mutex> lock(aaOverlayGeometryMutex_);
+    return aaOverlayGeometryCache_;
+}
+
+void HuEvents::updateAaOverlayGeometry()
+{
     const QWidget* overlay = aaOverlay_;
-    if(overlay == nullptr || !overlay->isVisible())
+    QRect geom;
+    if(overlay != nullptr && overlay->isVisible())
     {
-        return QRect();
+        geom = QRect(overlay->mapToGlobal(QPoint(0, 0)), overlay->size());
     }
-    return QRect(overlay->mapToGlobal(QPoint(0, 0)), overlay->size());
+    std::lock_guard<std::mutex> lock(aaOverlayGeometryMutex_);
+    aaOverlayGeometryCache_ = geom;
 }
 
 void HuEvents::setAaPageActive(bool active)

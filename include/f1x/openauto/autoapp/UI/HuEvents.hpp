@@ -9,11 +9,17 @@
 *     shield touches (first tap consumed).
 *  Emitting from worker threads is safe: receivers live in GUI thread,
 *  Qt::AutoConnection delivers queued across threads.)
+*
+*  Geometry getters (videoHostGeometry, statusBarGeometry, aaOverlayGeometry)
+*  are thread-safe: they return cached values updated from the GUI thread
+*  via updateVideoHostGeometry/updateStatusBarGeometry/updateAaOverlayGeometry.
+*  Workers can call getters safely; GUI thread must call updaters on resize/move.
 */
 
 #pragma once
 
 #include <atomic>
+#include <mutex>
 #include <QObject>
 #include <QRect>
 
@@ -47,8 +53,10 @@ public:
     // --- video host page (owned by MainWindow, app lifetime) ---
     static void setVideoHost(QWidget* host);
     static QWidget* videoHost();
-    // Global geometry of the host widget. GUI thread only (reads QWidget).
+    // Thread-safe: returns cached geometry. GUI thread must call
+    // updateVideoHostGeometry() when host moves/resizes.
     static QRect videoHostGeometry();
+    static void updateVideoHostGeometry();
 
     // --- floating status overlay (owned by MainWindow, app lifetime) ---
     // Taps landing on the bar (e.g. the AA logo button) belong to the HU:
@@ -56,15 +64,20 @@ public:
     // INSIDE the video host rect since the overlay change). GUI thread only.
     static void setStatusBar(QWidget* bar);
     static bool isStatusBarChild(const QObject* obj);
-    // Global geometry of the status bar. GUI thread only (reads QWidget).
+    // Thread-safe: returns cached geometry. GUI thread must call
+    // updateStatusBarGeometry() when bar moves/resizes.
     static QRect statusBarGeometry();
+    static void updateStatusBarGeometry();
 
     // --- mini-cluster AA bas-droite (même exemption tactile que la barre) ---
     // Enfant de la page AA (horloge + temp + signal + bouton logo).
     // GUI thread only.
     static void setAaOverlay(QWidget* overlay);
     static bool isAaOverlayChild(const QObject* obj);
+    // Thread-safe: returns cached geometry. GUI thread must call
+    // updateAaOverlayGeometry() when overlay moves/resizes.
     static QRect aaOverlayGeometry();
+    static void updateAaOverlayGeometry();
 
     // --- phone presence (written by App on connect/quit, read by UI) ---
     // Lets the UI tell "phone plugged, connecting" apart from "no phone":
@@ -103,6 +116,14 @@ private:
     static std::atomic<bool> aaPageActive_;
     static std::atomic<bool> splashActive_;
     static std::atomic<bool> screenOffActive_;
+
+    // Cached geometries (mutex-protected for thread-safe read from workers)
+    static std::mutex videoHostGeometryMutex_;
+    static QRect videoHostGeometryCache_;
+    static std::mutex statusBarGeometryMutex_;
+    static QRect statusBarGeometryCache_;
+    static std::mutex aaOverlayGeometryMutex_;
+    static QRect aaOverlayGeometryCache_;
 };
 
 }
