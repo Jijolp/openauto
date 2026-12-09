@@ -132,7 +132,11 @@ public:
 
     // Extra sinks (e.g. the InputSourceService alongside the legacy
     // InputService): every button press/release is delivered to all.
-    void addEventHandler(IInputDeviceEventHandler& eventHandler);
+    // Takes shared_ptr to track lifetime; stores weak_ptr internally.
+    void addEventHandler(IInputDeviceEventHandlerPtr eventHandler);
+
+    // Remove an event handler (returns true if found and removed).
+    void removeEventHandler(const IInputDeviceEventHandlerWeakPtr& eventHandler);
 
     static std::string interfaceFromEnv();
     static std::string mapPathFromEnv();
@@ -148,7 +152,7 @@ private:
     void handleFrame(uint32_t canId, const uint8_t* data, uint8_t dlc);
 
     IInputDeviceEventHandler& eventHandler_;
-    std::vector<IInputDeviceEventHandler*> extraHandlers_;
+    std::vector<IInputDeviceEventHandlerWeakPtr> extraHandlers_;
     std::string interfaceName_;
     std::string mapPath_;
     CanMap map_;

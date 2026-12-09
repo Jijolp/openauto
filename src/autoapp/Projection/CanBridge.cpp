@@ -189,12 +189,32 @@ bool CanBridge::isRunning() const
     return running_;
 }
 
-void CanBridge::addEventHandler(IInputDeviceEventHandler& eventHandler)
+void CanBridge::addEventHandler(IInputDeviceEventHandlerPtr eventHandler)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    if(std::find(extraHandlers_.begin(), extraHandlers_.end(), &eventHandler) == extraHandlers_.end())
+    // Check if already registered (compare shared_ptr)
+    if(std::find_if(extraHandlers_.begin(), extraHandlers_.end(),
+        [&eventHandler](const IInputDeviceEventHandlerWeakPtr& wp) {
+            if(auto sp = wp.lock()) return sp == eventHandler;
+            return false;
+        }) == extraHandlers_.end())
     {
-        extraHandlers_.push_back(&eventHandler);
+        extraHandlers_.push_back(eventHandler);
+    }
+}
+
+void CanBridge::removeEventHandler(const IInputDeviceEventHandlerWeakPtr& eventHandler)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = std::find_if(extraHandlers_.begin(), extraHandlers_.end(),
+        [&eventHandler](const IInputDeviceEventHandlerWeakPtr& wp) {
+            auto sp1 = wp.lock();
+            auto sp2 = eventHandler.lock();
+            return sp1 && sp2 && sp1 == sp2;
+        });
+    if(it != extraHandlers_.end())
+    {
+        extraHandlers_.erase(it);
     }
 }
 
@@ -497,9 +517,21 @@ void CanBridge::handleFrame(uint32_t canId, const uint8_t* data, uint8_t dlc)
             event.wheelDirection = WheelDirection::NONE;
             event.code = binding.aaButton;
             eventHandler_.onButtonEvent(event);
-            for(auto* handler : extraHandlers_)
+            // Iterate extra handlers, lock weak_ptr and clean up expired
+            auto it = extraHandlers_.begin();
+            while(it != extraHandlers_.end())
             {
-                handler->onButtonEvent(event);
+                if(auto handler = it->lock())
+                {
+                    handler->onButtonEvent(event);
+                    ++it;
+                }
+                else
+                {
+                    // Handler destroyed, remove expired entry
+                    OPENAUTO_LOG(info) << "[CanBridge] removing expired extra handler";
+                    it = extraHandlers_.erase(it);
+                }
             }
         }
     }

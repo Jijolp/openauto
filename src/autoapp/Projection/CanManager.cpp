@@ -95,7 +95,7 @@ CanManager::RegistrationToken CanManager::registerButtonHandler(IInputDeviceEven
     // Also add to CanBridge's extra handlers so it receives events
     if (canBridge_)
     {
-        canBridge_->addEventHandler(*handler);
+        canBridge_->addEventHandler(handler);
     }
 
     sessionActive_.store(true);
@@ -116,6 +116,11 @@ void CanManager::unregisterButtonHandler(const RegistrationToken& token)
                            [&token](const auto& p) { return p.first == token.id; });
     if (it != buttonHandlers_.end())
     {
+        // Remove from CanBridge's extra handlers too
+        if (canBridge_)
+        {
+            canBridge_->removeEventHandler(it->second);
+        }
         buttonHandlers_.erase(it);
         OPENAUTO_LOG(info) << "[CanManager] unregistered button handler, token=" << token.id
                            << ", remaining=" << buttonHandlers_.size();
