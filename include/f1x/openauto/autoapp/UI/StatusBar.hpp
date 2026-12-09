@@ -62,9 +62,12 @@ private:
     QWidget* titledContainer_;
     QHBoxLayout* titledLayout_;
 
-    QLabel* labelClock_;
-    QLabel* labelTemp_;
+    // Separate labels for each layout (widgets can only be in one layout)
+    QLabel* homeClock_;
+    QLabel* homeTemp_;
     QLabel* labelSignal_;
+    QLabel* titledClock_;
+    QLabel* titledTemp_;
     QPushButton* backButton_;
     MercedesLogo* backLogo_;
     QLabel* titleLabel_;

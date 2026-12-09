@@ -192,8 +192,8 @@ namespace openauto
                 else
                 {
                     // AA waiting screen (no video yet): show status bar with back button.
-                    // Empty title = home layout (clock | temp | ... | NO SIG) with back button.
-                    statusBar_->setTitle(QString());
+                    // Non-empty title = titled layout (back button | title | stretch | temp | clock).
+                    statusBar_->setTitle(QStringLiteral("ANDROID AUTO"));
                     statusBar_->show();
                     if (aaCluster_ != nullptr)
                     {

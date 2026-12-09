@@ -28,9 +28,11 @@ namespace openauto
                 , homeLayout_(new QHBoxLayout(homeContainer_))
                 , titledContainer_(new QWidget(stack_))
                 , titledLayout_(new QHBoxLayout(titledContainer_))
-                , labelClock_(new QLabel(this))
-                , labelTemp_(new QLabel(QStringLiteral("--°"), this))
+                , homeClock_(new QLabel(this))
+                , homeTemp_(new QLabel(QStringLiteral("--°"), this))
                 , labelSignal_(new QLabel(QStringLiteral("NO SIG"), this))
+                , titledClock_(new QLabel(this))
+                , titledTemp_(new QLabel(QStringLiteral("--°"), this))
                 , backButton_(new QPushButton(this))
                 , backLogo_(new MercedesLogo(backButton_, UiConstants::STATUS_BACK_ICON_SIZE))
                 , titleLabel_(new QLabel(this))
@@ -40,8 +42,10 @@ namespace openauto
                 setFocusPolicy(Qt::NoFocus);
                 setFixedHeight(UiConstants::STATUS_BAR_HEIGHT);
 
-                labelClock_->setObjectName(QStringLiteral("labelClock"));
-                labelTemp_->setObjectName(QStringLiteral("labelTemp"));
+                homeClock_->setObjectName(QStringLiteral("labelClock"));
+                homeTemp_->setObjectName(QStringLiteral("labelTemp"));
+                titledClock_->setObjectName(QStringLiteral("labelClock"));
+                titledTemp_->setObjectName(QStringLiteral("labelTemp"));
                 labelSignal_->setObjectName(QStringLiteral("labelSignal"));
 
                 backButton_->setObjectName(QStringLiteral("statusBackButton"));
@@ -98,8 +102,8 @@ namespace openauto
                 // Placeholder for backButton (hidden in home)
                 homeLayout_->addWidget(backButton_, 0, Qt::AlignVCenter);
                 homeLayout_->addSpacing(10);
-                homeLayout_->addWidget(labelClock_, 0, Qt::AlignVCenter);
-                homeLayout_->addWidget(labelTemp_, 0, Qt::AlignVCenter);
+                homeLayout_->addWidget(homeClock_, 0, Qt::AlignVCenter);
+                homeLayout_->addWidget(homeTemp_, 0, Qt::AlignVCenter);
                 homeLayout_->addStretch();
                 homeLayout_->addWidget(labelSignal_, 0, Qt::AlignVCenter);
             }
@@ -114,8 +118,8 @@ namespace openauto
                 titledLayout_->addSpacing(10);
                 titledLayout_->addWidget(titleLabel_, 0, Qt::AlignVCenter);
                 titledLayout_->addStretch();
-                titledLayout_->addWidget(labelTemp_, 0, Qt::AlignVCenter);
-                titledLayout_->addWidget(labelClock_, 0, Qt::AlignVCenter);
+                titledLayout_->addWidget(titledTemp_, 0, Qt::AlignVCenter);
+                titledLayout_->addWidget(titledClock_, 0, Qt::AlignVCenter);
             }
 
             void StatusBar::showHomeLayout()
@@ -145,12 +149,15 @@ namespace openauto
 
             void StatusBar::setTemp(int tempC)
             {
-                labelTemp_->setText(QString::number(tempC) + QStringLiteral("°"));
+                const QString text = QString::number(tempC) + QStringLiteral("°");
+                homeTemp_->setText(text);
+                titledTemp_->setText(text);
             }
 
             void StatusBar::setTempPlaceholder()
             {
-                labelTemp_->setText(QStringLiteral("--°"));
+                homeTemp_->setText(QStringLiteral("--°"));
+                titledTemp_->setText(QStringLiteral("--°"));
             }
 
             void StatusBar::setTitle(const QString& title)
@@ -179,7 +186,9 @@ namespace openauto
 
             void StatusBar::updateClock()
             {
-                labelClock_->setText(QTime::currentTime().toString(QStringLiteral("HH:mm")));
+                const QString time = QTime::currentTime().toString(QStringLiteral("HH:mm"));
+                homeClock_->setText(time);
+                titledClock_->setText(time);
             }
 
         } // namespace ui
