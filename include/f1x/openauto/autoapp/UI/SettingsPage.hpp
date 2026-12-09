@@ -45,7 +45,7 @@ namespace autoapp
 namespace ui
 {
 
-class SettingsWindow;
+class SettingsBridge;
 
 // Forward declaration for the detail view
 class SettingsDetailView;
@@ -58,19 +58,19 @@ class SettingsDetailView;
  *   - SettingsCategoriesView: grid of 6 category tiles (Screen A)
  *   - SettingsDetailView: detail list for a selected category (Screen B)
  *   - SettingsActionBar: sticky bottom bar with Cancel/Save + dirty indicator (Screen C)
- *   - SettingsWindow: unchanged bridge to IConfiguration (load/save/mapping)
+ *   - SettingsBridge: thin bridge to IConfiguration (load/save/mapping)
  *
  * Navigation:
  *   Categories view (initial) -> tap tile -> Detail view (push on internal stack)
  *   Detail view -> back button in action bar -> Categories view
- *   Action bar Save -> SettingsWindow::onSave() -> close -> back to previous page
+ *   Action bar Save -> SettingsBridge::onSave() -> close -> back to previous page
  *   Action bar Cancel -> discard changes -> back to Categories view
  */
 class SettingsPage : public QWidget
 {
     Q_OBJECT
 public:
-    explicit SettingsPage(SettingsWindow* settingsBridge,
+    explicit SettingsPage(SettingsBridge* settingsBridge,
                        projection::CanManager::Pointer canManager = nullptr,
                        QWidget* parent = nullptr);
     ~SettingsPage() override;
@@ -148,7 +148,7 @@ private:
     void applyChipProperty(const char* property, const QString& key, bool checked);
     void updateStepperValueLabel(const char* property, int value);
 
-    SettingsWindow* settingsBridge_;  // Not owned — bridge to IConfiguration
+    SettingsBridge* settingsBridge_;  // Not owned — bridge to IConfiguration
     configuration::IConfiguration::Pointer config_;
 
     // Main layout

@@ -16,29 +16,29 @@
 *  along with openauto. If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <thread>
+#include <f1x/aasdk/TCP/TCPWrapper.hpp>
+#include <f1x/aasdk/USB/AccessoryModeQueryChain.hpp>
+#include <f1x/aasdk/USB/AccessoryModeQueryChainFactory.hpp>
+#include <f1x/aasdk/USB/AccessoryModeQueryFactory.hpp>
+#include <f1x/aasdk/USB/ConnectedAccessoriesEnumerator.hpp>
+#include <f1x/aasdk/USB/USBHub.hpp>
+#include <f1x/openauto/Common/Log.hpp>
+#include <f1x/openauto/autoapp/App.hpp>
+#include <f1x/openauto/autoapp/Configuration/Configuration.hpp>
+#include <f1x/openauto/autoapp/Configuration/IConfiguration.hpp>
+#include <f1x/openauto/autoapp/Configuration/RecentAddressesList.hpp>
+#include <f1x/openauto/autoapp/Projection/CanManager.hpp>
+#include <f1x/openauto/autoapp/Service/AndroidAutoEntityFactory.hpp>
+#include <f1x/openauto/autoapp/Service/ServiceFactory.hpp>
+#include <f1x/openauto/autoapp/UI/ConnectDialog.hpp>
+#include <f1x/openauto/autoapp/UI/MainWindow.hpp>
+#include <f1x/openauto/autoapp/UI/SettingsBridge.hpp>
+#include <f1x/openauto/autoapp/UI/UiConstants.hpp>
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFontDatabase>
-#include <f1x/aasdk/USB/USBHub.hpp>
-#include <f1x/aasdk/USB/ConnectedAccessoriesEnumerator.hpp>
-#include <f1x/aasdk/USB/AccessoryModeQueryChain.hpp>
-#include <f1x/aasdk/USB/AccessoryModeQueryChainFactory.hpp>
-#include <f1x/aasdk/USB/AccessoryModeQueryFactory.hpp>
-#include <f1x/aasdk/TCP/TCPWrapper.hpp>
-#include <f1x/openauto/autoapp/App.hpp>
-#include <f1x/openauto/autoapp/Configuration/IConfiguration.hpp>
-#include <f1x/openauto/autoapp/Configuration/RecentAddressesList.hpp>
-#include <f1x/openauto/autoapp/Service/AndroidAutoEntityFactory.hpp>
-#include <f1x/openauto/autoapp/Service/ServiceFactory.hpp>
-#include <f1x/openauto/autoapp/Projection/CanManager.hpp>
-#include <f1x/openauto/autoapp/Configuration/Configuration.hpp>
-#include <f1x/openauto/autoapp/UI/MainWindow.hpp>
-#include <f1x/openauto/autoapp/UI/UiConstants.hpp>
-#include <f1x/openauto/autoapp/UI/SettingsWindow.hpp>
-#include <f1x/openauto/autoapp/UI/ConnectDialog.hpp>
-#include <f1x/openauto/Common/Log.hpp>
+#include <thread>
 
 namespace aasdk = f1x::aasdk;
 namespace autoapp = f1x::openauto::autoapp;
@@ -46,10 +46,11 @@ using ThreadPool = std::vector<std::thread>;
 
 void startUSBWorkers(boost::asio::io_context& ioService, libusb_context* usbContext, ThreadPool& threadPool)
 {
-    auto usbWorker = [&ioService, usbContext]() {
-        timeval libusbEventTimeout{180, 0};
+    auto usbWorker = [&ioService, usbContext]()
+    {
+        timeval libusbEventTimeout {180, 0};
 
-        while(!ioService.stopped())
+        while (!ioService.stopped())
         {
             libusb_handle_events_timeout_completed(usbContext, &libusbEventTimeout, nullptr);
         }
@@ -63,9 +64,7 @@ void startUSBWorkers(boost::asio::io_context& ioService, libusb_context* usbCont
 
 void startIOServiceWorkers(boost::asio::io_context& ioService, ThreadPool& threadPool)
 {
-    auto ioServiceWorker = [&ioService]() {
-        ioService.run();
-    };
+    auto ioServiceWorker = [&ioService]() { ioService.run(); };
 
     threadPool.emplace_back(ioServiceWorker);
     threadPool.emplace_back(ioServiceWorker);
@@ -76,7 +75,7 @@ void startIOServiceWorkers(boost::asio::io_context& ioService, ThreadPool& threa
 int main(int argc, char* argv[])
 {
     libusb_context* usbContext;
-    if(libusb_init(&usbContext) != 0)
+    if (libusb_init(&usbContext) != 0)
     {
         OPENAUTO_LOG(error) << "[OpenAuto] libusb init failed.";
         return 1;
@@ -94,15 +93,17 @@ int main(int argc, char* argv[])
     // No sudo install required; fonts travel with the binary.
     {
         const QString fontDir = QCoreApplication::applicationDirPath() + QStringLiteral("/../assets/fonts");
-        const QStringList fonts = {QStringLiteral("Inter-Regular.ttf"), QStringLiteral("Inter-Medium.ttf"),
-                                   QStringLiteral("Inter-SemiBold.ttf"), QStringLiteral("Inter-Bold.ttf")};
-        for(const auto& f : fonts)
+        const QStringList fonts = {QStringLiteral("Inter-Regular.ttf"),
+                                   QStringLiteral("Inter-Medium.ttf"),
+                                   QStringLiteral("Inter-SemiBold.ttf"),
+                                   QStringLiteral("Inter-Bold.ttf")};
+        for (const auto& f : fonts)
         {
             const QString path = fontDir + QStringLiteral("/") + f;
-            if(QFile::exists(path))
+            if (QFile::exists(path))
             {
                 const int id = QFontDatabase::addApplicationFont(path);
-                if(id < 0)
+                if (id < 0)
                 {
                     OPENAUTO_LOG(warning) << "[OpenAuto] failed to load font " << path.toStdString();
                 }
@@ -110,7 +111,7 @@ int main(int argc, char* argv[])
         }
         QFont appFont(QStringLiteral("Inter"));
         QFontDatabase db;
-        if(db.families().contains(QStringLiteral("Inter")))
+        if (db.families().contains(QStringLiteral("Inter")))
         {
             appFont.setStyleHint(QFont::SansSerif);
             qApplication.setFont(appFont);
@@ -118,7 +119,6 @@ int main(int argc, char* argv[])
     }
 
     auto configuration = std::make_shared<autoapp::configuration::Configuration>();
-    autoapp::ui::SettingsWindow settingsWindow(configuration);
 
     // MISSION 1: Create CanManager at app level (shared with App and ServiceFactory)
     // Must be created before MainWindow so it can be passed to the constructor.
@@ -129,19 +129,20 @@ int main(int argc, char* argv[])
     // (cansend / sim.py) was ever read.
     canManager->start();
 
+    // SettingsBridge replaces old SettingsWindow (.ui) — thin bridge to IConfiguration
+    autoapp::ui::SettingsBridge settingsBridge(configuration);
+
     // UI-2a single window: status overlay + [Home|AA|Settings|Race|Car]
     // stack inside MainWindow (theme loaded there, incl. night variant).
     // No separate top-level windows anymore (video embeds into the AA page).
-    // Item3: the real SettingsWindow is embedded in the settings stack page
-    // (reparented by MainWindow), so the page shows the actual config.
-    autoapp::ui::MainWindow mainWindow(&settingsWindow, canManager);
+    // SettingsBridge provides configuration() accessor and onSave/onResetToDefaults slots.
+    autoapp::ui::MainWindow mainWindow(&settingsBridge, canManager);
     // Head-unit target: frameless fullscreen. OPENAUTO_WINDOWED=1 keeps a
     // fixed window for development on PC (see UiConstants).
     const bool windowed = qEnvironmentVariableIsSet("OPENAUTO_WINDOWED");
-    if(windowed)
+    if (windowed)
     {
-        mainWindow.resize(autoapp::ui::UiConstants::WINDOWED_WIDTH,
-                          autoapp::ui::UiConstants::WINDOWED_HEIGHT);
+        mainWindow.resize(autoapp::ui::UiConstants::WINDOWED_WIDTH, autoapp::ui::UiConstants::WINDOWED_HEIGHT);
     }
     else
     {
@@ -156,24 +157,31 @@ int main(int argc, char* argv[])
     connectDialog.setWindowFlags(Qt::WindowStaysOnTopHint);
 
     QObject::connect(&mainWindow, &autoapp::ui::MainWindow::exit, []() { std::exit(0); });
-    QObject::connect(&mainWindow, &autoapp::ui::MainWindow::openSettings, &mainWindow, &autoapp::ui::MainWindow::showSettingsPage);
-    QObject::connect(&mainWindow, &autoapp::ui::MainWindow::openConnectDialog, &connectDialog, &autoapp::ui::ConnectDialog::exec);
+    QObject::connect(
+        &mainWindow, &autoapp::ui::MainWindow::openSettings, &mainWindow, &autoapp::ui::MainWindow::showSettingsPage);
+    QObject::connect(
+        &mainWindow, &autoapp::ui::MainWindow::openConnectDialog, &connectDialog, &autoapp::ui::ConnectDialog::exec);
 
     // Blank cursor is a head-unit behavior; keep the cursor visible in
     // windowed dev mode so the mouse can be used (and aimed) on PC.
-    if(!windowed)
+    if (!windowed)
     {
         qApplication.setOverrideCursor(Qt::BlankCursor);
     }
-    QObject::connect(&mainWindow, &autoapp::ui::MainWindow::toggleCursor, [&qApplication]() {
-        // FIX UI-2b cursor: overrideCursor() is null when no override was
-        // ever set (windowed dev) — dereferencing it segfaulted the toggle.
-        const QCursor* current = qApplication.overrideCursor();
-        const auto cursor = (current != nullptr && current->shape() == Qt::BlankCursor) ? Qt::ArrowCursor : Qt::BlankCursor;
-        qApplication.setOverrideCursor(cursor);
-    });
+    QObject::connect(&mainWindow,
+                     &autoapp::ui::MainWindow::toggleCursor,
+                     [&qApplication]()
+                     {
+                         // FIX UI-2b cursor: overrideCursor() is null when no override was
+                         // ever set (windowed dev) — dereferencing it segfaulted the toggle.
+                         const QCursor* current = qApplication.overrideCursor();
+                         const auto cursor = (current != nullptr && current->shape() == Qt::BlankCursor)
+                                                 ? Qt::ArrowCursor
+                                                 : Qt::BlankCursor;
+                         qApplication.setOverrideCursor(cursor);
+                     });
 
-    if(windowed)
+    if (windowed)
     {
         mainWindow.show();
     }
@@ -189,12 +197,19 @@ int main(int argc, char* argv[])
     autoapp::service::AndroidAutoEntityFactory androidAutoEntityFactory(ioService, configuration, serviceFactory);
 
     auto usbHub(std::make_shared<aasdk::usb::USBHub>(usbWrapper, ioService, queryChainFactory));
-    auto connectedAccessoriesEnumerator(std::make_shared<aasdk::usb::ConnectedAccessoriesEnumerator>(usbWrapper, ioService, queryChainFactory));
-    auto app = std::make_shared<autoapp::App>(ioService, usbWrapper, tcpWrapper, androidAutoEntityFactory, std::move(usbHub), std::move(connectedAccessoriesEnumerator), canManager);
+    auto connectedAccessoriesEnumerator(
+        std::make_shared<aasdk::usb::ConnectedAccessoriesEnumerator>(usbWrapper, ioService, queryChainFactory));
+    auto app = std::make_shared<autoapp::App>(ioService,
+                                              usbWrapper,
+                                              tcpWrapper,
+                                              androidAutoEntityFactory,
+                                              std::move(usbHub),
+                                              std::move(connectedAccessoriesEnumerator),
+                                              canManager);
 
-    QObject::connect(&connectDialog, &autoapp::ui::ConnectDialog::connectionSucceed, [&app](auto socket) {
-        app->start(std::move(socket));
-    });
+    QObject::connect(&connectDialog,
+                     &autoapp::ui::ConnectDialog::connectionSucceed,
+                     [&app](auto socket) { app->start(std::move(socket)); });
 
     app->waitForUSBDevice();
 

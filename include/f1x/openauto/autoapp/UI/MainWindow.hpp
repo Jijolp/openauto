@@ -45,7 +45,7 @@ class GaugePanel;
 class GForcePanel;
 class GSim;
 class SettingsPage;
-class SettingsWindow;
+class SettingsBridge;
 
 // UI-2b: Nothing/Mercedes design — splash + home quadrants around
 // central logo + AA bandeau button + screen-off + auto-switch.
@@ -53,11 +53,10 @@ class MainWindow : public QMainWindow
 {
     Q_OBJECT
 public:
-    // embeddedSettings: the existing OpenAuto SettingsWindow, reparented
-    // into the settings stack page (P2 — real config, never a dead-end).
+    // settingsBridge: thin bridge to IConfiguration (replaces old SettingsWindow .ui)
     // Null keeps the legacy placeholder (unit contexts).
     // canManager: for live CAN data in SettingsPage (P2 — Vehicle CAN detail).
-    explicit MainWindow(QWidget* embeddedSettings = nullptr,
+    explicit MainWindow(SettingsBridge* settingsBridge = nullptr,
                         projection::CanManager::Pointer canManager = nullptr,
                         QWidget *parent = nullptr);
     ~MainWindow() override;
@@ -132,7 +131,7 @@ private:
     void setupCentralWidget();
     void setupStack();
     void setupStatusBar();
-    void setupEmbeddedSettings();
+    void setupSettingsBridge();
     void setupAaCluster();
     void setupOverlays();
     void setupConnections();
@@ -190,11 +189,11 @@ private:
     std::vector<QPropertyAnimation*> raceAnims_;
     bool returningFromRace_ = false;
 
-    // P2: existing OpenAuto config embedded in the settings page.
-    QWidget* embeddedSettings_;
-
     // New Settings UI (Phase 2)
     SettingsPage* settingsPageWidget_ = nullptr;
+
+    // Settings bridge (replaces embeddedSettings_ / old SettingsWindow)
+    SettingsBridge* settingsBridge_ = nullptr;
 
     // CAN manager for live data in SettingsPage
     f1x::openauto::autoapp::projection::CanManager::Pointer canManager_;
