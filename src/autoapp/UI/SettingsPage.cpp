@@ -514,9 +514,9 @@ void SettingsPage::buildInputsButtonsDetail(SettingsDetailView* view)
     auto* selectAllBtn = new QPushButton(QStringLiteral("Tout sélectionner"), buttonRow);
     selectAllBtn->setObjectName(QStringLiteral("actionButtonSecondary"));
     selectAllBtn->setMinimumHeight(40);
-    connect(selectAllBtn, &QPushButton::clicked, [this, chipsRow]() {
-        // Find all keyChips in the chipsRow and check them
-        auto chips = chipsRow->findChildren<QPushButton*>();
+    connect(selectAllBtn, &QPushButton::clicked, [this, view]() {
+        // Find all keyChips in the current detail view (safe: view persists)
+        auto chips = view->findChildren<QPushButton*>();
         for(auto* chip : chips)
         {
             if(chip->objectName() == QStringLiteral("keyChip"))
@@ -530,8 +530,8 @@ void SettingsPage::buildInputsButtonsDetail(SettingsDetailView* view)
     auto* selectNoneBtn = new QPushButton(QStringLiteral("Tout désélectionner"), buttonRow);
     selectNoneBtn->setObjectName(QStringLiteral("actionButtonSecondary"));
     selectNoneBtn->setMinimumHeight(40);
-    connect(selectNoneBtn, &QPushButton::clicked, [this, chipsRow]() {
-        auto chips = chipsRow->findChildren<QPushButton*>();
+    connect(selectNoneBtn, &QPushButton::clicked, [this, view]() {
+        auto chips = view->findChildren<QPushButton*>();
         for(auto* chip : chips)
         {
             if(chip->objectName() == QStringLiteral("keyChip"))
