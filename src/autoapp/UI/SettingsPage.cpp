@@ -920,8 +920,7 @@ void SettingsPage::applyStepperProperty(const char* property, int delta, int min
     {
         int val = config_->getVideoMargins().width() + delta;
         val = qBound(min, val, max);
-        QRect margins(val, config_->getVideoMargins().height(), 0, 0);
-        config_->setVideoMargins(QRect(val, config_->getVideoMargins().height(), 0, 0));
+        config_->setVideoMargins(QRect(config_->getVideoMargins().x(), config_->getVideoMargins().y(), val, config_->getVideoMargins().height()));
         // Update value label
         updateStepperValueLabel(property, val);
     }
@@ -929,7 +928,7 @@ void SettingsPage::applyStepperProperty(const char* property, int delta, int min
     {
         int val = config_->getVideoMargins().height() + delta;
         val = qBound(min, val, max);
-        config_->setVideoMargins(QRect(config_->getVideoMargins().width(), val, 0, 0));
+        config_->setVideoMargins(QRect(config_->getVideoMargins().x(), config_->getVideoMargins().y(), config_->getVideoMargins().width(), val));
         updateStepperValueLabel(property, val);
     }
     else if(prop == "omxLayer")
