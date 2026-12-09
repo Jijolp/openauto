@@ -759,6 +759,9 @@ QWidget* SettingsPage::createStepperRow(const QString& label, int value, int min
     valueLabel->setMinimumWidth(60);
     valueLabel->setProperty("configProperty", QString(property));
 
+    // Store for O(1) updates instead of findChildren
+    stepperValueLabels_[property] = valueLabel;
+
     // Plus button
     auto* plusBtn = new QPushButton(QStringLiteral("+"), row);
     plusBtn->setObjectName(QStringLiteral("stepperButton"));
@@ -1059,15 +1062,11 @@ void SettingsPage::applyChipProperty(const char* property, const QString& key, b
 
 void SettingsPage::updateStepperValueLabel(const char* property, int value)
 {
-    // Find the stepperValue label for this property
-    for(auto* child : findChildren<QLabel*>())
+    // O(1) lookup via stored map
+    auto it = stepperValueLabels_.find(property);
+    if(it != stepperValueLabels_.end())
     {
-        if(child->objectName() == QStringLiteral("stepperValue") &&
-           child->property("configProperty").toString() == property)
-        {
-            child->setText(QString::number(value));
-            break;
-        }
+        it.value()->setText(QString::number(value));
     }
 }
 

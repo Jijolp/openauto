@@ -203,6 +203,9 @@ private:
     QLabel* canSpeedLabel_ = nullptr;
     QLabel* canRpmLabel_ = nullptr;
 
+    // Stepper value labels (property -> label) for O(1) updates
+    QMap<QString, QLabel*> stepperValueLabels_;
+
     // CAN manager and update timer
     projection::CanManager::Pointer canManager_;
     QTimer* canUpdateTimer_ = nullptr;
