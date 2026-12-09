@@ -15,31 +15,12 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${base_directory}/lib)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${base_directory}/bin)
 set(EXECUTABLE_OUTPUT_PATH ${base_directory}/bin)
 
-set(Boost_USE_STATIC_LIBS OFF)
-set(Boost_USE_MULTITHREADED ON)
-set(Boost_USE_STATIC_RUNTIME OFF)
+# Include common dependency finder (shared with aasdk)
+set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake_modules/" "${CMAKE_SOURCE_DIR}/../cmake/")
+include(FindCommonDeps)
 
-set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake_modules/")
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS_INIT} -Wall -pedantic -fPIC")
-set(CMAKE_CXX_FLAGS_DEBUG "-g -O0")
-set(CMAKE_CXX_FLAGS_RELEASE "-g -O3")
-
-add_definitions(-DBOOST_ALL_DYN_LINK)
-
-find_package(Boost REQUIRED COMPONENTS system log OPTIONAL_COMPONENTS unit_test_framework)
-find_package(libusb-1.0 REQUIRED)
+# OpenAuto-specific dependencies
 find_package(Qt5 COMPONENTS Multimedia MultimediaWidgets Bluetooth Svg)
-find_package(Protobuf REQUIRED)
-# Legacy FindProtobuf module only yields -lprotobuf, but protobuf 36 needs
-# its Abseil closure at link time ("DSO missing from command line").
-# pkg-config exposes the full, correct link line: use it.
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(PROTOBUF_PC REQUIRED protobuf)
-set(PROTOBUF_LIBRARIES ${PROTOBUF_PC_LIBRARIES})
-find_package(OpenSSL REQUIRED)
 find_package(rtaudio REQUIRED)
 
 # aasdk has no install() rules, it is consumed directly from its source tree.
@@ -52,10 +33,6 @@ if(DEFINED ENV{AASDK_PATH})
 else()
     message(FATAL_ERROR "AASDK_PATH env var is not set. Export AASDK_PATH pointing to the built aasdk tree (headers + lib/) before running cmake.")
 endif()
-
-if(WIN32)
-    set(WINSOCK2_LIBRARIES "ws2_32")
-endif(WIN32)
 
 if(RPI3_BUILD)
     add_definitions(-DUSE_OMX -DOMX_SKIP64BIT -DRASPBERRYPI3)
@@ -86,27 +63,27 @@ endif()
 # Unit tests (OFF by default). Re-enable with -DOPENAUTO_TEST=ON.
 option(OPENAUTO_TEST "Build unit tests" OFF)
 if(OPENAUTO_TEST)
-    find_package(Boost REQUIRED COMPONENTS unit_test_framework log log_setup thread system)
+    # Boost test components already found by FindCommonDeps
     add_definitions(-DOPENAUTO_TEST -DBOOST_TEST_NO_MAIN)
 endif()
 
+# Common include directories (Boost, libusb, Protobuf, OpenSSL)
+common_include_directories()
+
+# OpenAuto-specific include directories
 include_directories(${CMAKE_CURRENT_BINARY_DIR}
                     ${Qt5Multimedia_INCLUDE_DIRS}
                     ${Qt5MultimediaWidgets_INCLUDE_DIRS}
                     ${Qt5Widgets_INCLUDE_DIRS}
                     ${Qt5Bluetooth_INCLUDE_DIRS}
                     ${Qt5Svg_INCLUDE_DIRS}
-                    ${Boost_INCLUDE_DIRS}
-                    ${LIBUSB_1_INCLUDE_DIRS}
-                    ${PROTOBUF_INCLUDE_DIR}
-                    ${OPENSSL_INCLUDE_DIR}
                     ${RTAUDIO_INCLUDE_DIRS}
                     ${AASDK_PROTO_INCLUDE_DIRS}
                     ${AASDK_INCLUDE_DIRS}
                     ${BCM_HOST_INCLUDE_DIRS}
                     ${ILCLIENT_INCLUDE_DIRS}
                     ${include_directory})
-								
+
 link_directories(${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
 
 set(common_include_directory ${include_directory}/f1x/openauto/Common)
@@ -125,17 +102,15 @@ endif()
 
 add_executable(autoapp ${autoapp_source_files})
 
+# Common libraries + OpenAuto-specific
+common_link_libraries(autoapp)
 target_link_libraries(autoapp
-                        ${Boost_LIBRARIES}
                         ${Qt5Multimedia_LIBRARIES}
                         ${Qt5MultimediaWidgets_LIBRARIES}
                         ${Qt5Bluetooth_LIBRARIES}
                         ${Qt5Svg_LIBRARIES}
-                        ${LIBUSB_1_LIBRARIES}
-                        ${PROTOBUF_LIBRARIES}
                         ${BCM_HOST_LIBRARIES}
                         ${ILCLIENT_LIBRARIES}
-                        ${WINSOCK2_LIBRARIES}
                         ${RTAUDIO_LIBRARIES}
                         ${AASDK_PROTO_LIBRARIES}
                         ${AASDK_LIBRARIES})
@@ -166,7 +141,7 @@ if(OPENAUTO_TEST)
             ${test_include_directory}/f1x/openauto/autoapp/Projection/RemoteBluetoothDevice.hpp
             ${test_include_directory}/f1x/openauto/autoapp/Projection/IBluetoothDevice.hpp
             ${test_include_directory}/f1x/openauto/autoapp/Projection/DummyBluetoothDevice.hpp
-            ${test_include_directory}/f1x/openauto/autoapp/Service/BluetoothService.hpp
+            ${test_include_directory}/f1x/openauto/autoapp/Projection/BluetoothService.hpp
             ${test_include_directory}/f1x/openauto/btservice/IAndroidBluetoothService.hpp
             ${test_include_directory}/f1x/openauto/btservice/IAndroidBluetoothServer.hpp
             ${test_include_directory}/f1x/openauto/btservice/AndroidBluetoothService.hpp
@@ -200,13 +175,12 @@ if(OPENAUTO_TEST)
         ${Qt5Svg_INCLUDE_DIRS}
     )
 
+    # Common libraries + OpenAuto-specific for test library
+    common_link_libraries(autoapp_lib)
     target_link_libraries(autoapp_lib
-        ${Boost_LIBRARIES}
         ${Qt5Multimedia_LIBRARIES}
         ${Qt5MultimediaWidgets_LIBRARIES}
         ${Qt5Svg_LIBRARIES}
-        ${LIBUSB_1_LIBRARIES}
-        ${PROTOBUF_LIBRARIES}
         ${RTAUDIO_LIBRARIES}
         ${AASDK_PROTO_LIBRARIES}
         ${AASDK_LIBRARIES}
