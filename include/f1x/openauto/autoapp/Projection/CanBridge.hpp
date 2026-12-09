@@ -20,6 +20,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #include <aasdk_proto/ButtonCodeEnum.pb.h>
@@ -105,6 +106,7 @@ struct CanMap
     CanNightConfig nightMode;
     CanTempConfig tempExt;
     CanRpmConfig rpm;
+    std::unordered_map<uint32_t, std::vector<size_t>> buttonIndex;
 };
 
 // CanBridge: socketcan reader thread translating CAN frames into actions.
@@ -156,6 +158,8 @@ private:
     std::atomic<bool> running_;
     int socket_;
     std::map<size_t, bool> pressedState_;
+    // Index: canId -> vector of button indices for O(1) lookup
+    std::unordered_map<uint32_t, std::vector<size_t>> buttonIndex_;
     bool ignitionKnown_;
     bool ignitionOn_;
     bool nightKnown_;

@@ -358,6 +358,13 @@ CanMap CanBridge::loadMap(const std::string& mapPath)
         }
     }
 
+    // Build button index: canId -> vector of button indices
+    map.buttonIndex.clear();
+    for(size_t i = 0; i < map.buttons.size(); ++i)
+    {
+        map.buttonIndex[map.buttons[i].canId].push_back(i);
+    }
+
     return map;
 }
 
@@ -454,41 +461,46 @@ void CanBridge::closeSocket()
 
 void CanBridge::handleFrame(uint32_t canId, const uint8_t* data, uint8_t dlc)
 {
-    for(size_t i = 0; i < map_.buttons.size(); ++i)
+    // O(1) lookup: only iterate buttons mapped to this canId
+    auto it = map_.buttonIndex.find(canId);
+    if(it != map_.buttonIndex.end())
     {
-        const auto& binding = map_.buttons[i];
-        if(binding.canId != canId || binding.byteIndex >= dlc)
+        for(size_t i : it->second)
         {
-            continue;
-        }
+            const auto& binding = map_.buttons[i];
+            if(binding.byteIndex >= dlc)
+            {
+                continue;
+            }
 
-        const uint8_t value = data[binding.byteIndex] & binding.mask;
-        const bool pressed = (value == (binding.pressValue & binding.mask));
-        const bool released = (value == (binding.releaseValue & binding.mask));
-        if(!pressed && !released)
-        {
-            continue;
-        }
+            const uint8_t value = data[binding.byteIndex] & binding.mask;
+            const bool pressed = (value == (binding.pressValue & binding.mask));
+            const bool released = (value == (binding.releaseValue & binding.mask));
+            if(!pressed && !released)
+            {
+                continue;
+            }
 
-        const bool wasPressed = pressedState_[i];
-        if(pressed == wasPressed)
-        {
-            continue;
-        }
-        pressedState_[i] = pressed;
+            const bool wasPressed = pressedState_[i];
+            if(pressed == wasPressed)
+            {
+                continue;
+            }
+            pressedState_[i] = pressed;
 
-        OPENAUTO_LOG(info) << "[CanBridge] button " << binding.name
-                           << " (" << static_cast<int>(binding.aaButton) << ") "
-                           << (pressed ? "PRESS" : "RELEASE");
+            OPENAUTO_LOG(info) << "[CanBridge] button " << binding.name
+                               << " (" << static_cast<int>(binding.aaButton) << ") "
+                               << (pressed ? "PRESS" : "RELEASE");
 
-        ButtonEvent event;
-        event.type = pressed ? ButtonEventType::PRESS : ButtonEventType::RELEASE;
-        event.wheelDirection = WheelDirection::NONE;
-        event.code = binding.aaButton;
-        eventHandler_.onButtonEvent(event);
-        for(auto* handler : extraHandlers_)
-        {
-            handler->onButtonEvent(event);
+            ButtonEvent event;
+            event.type = pressed ? ButtonEventType::PRESS : ButtonEventType::RELEASE;
+            event.wheelDirection = WheelDirection::NONE;
+            event.code = binding.aaButton;
+            eventHandler_.onButtonEvent(event);
+            for(auto* handler : extraHandlers_)
+            {
+                handler->onButtonEvent(event);
+            }
         }
     }
 
