@@ -146,7 +146,7 @@ void SettingsPage::setupUI()
     backButton_->setToolTip(QStringLiteral("Retour"));
     connect(backButton_, &QPushButton::clicked, this, &SettingsPage::onDetailBack);
 
-    // Cancel button (Retour) - placed on the right
+    // Cancel button (Retour) - on the left, next to chevron in detail view
     cancelButton_ = new QPushButton(QStringLiteral("Retour"), actionBar_);
     cancelButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
     cancelButton_->setMinimumHeight(UiConstants::STATUS_BAR_HEIGHT + 8);
@@ -167,11 +167,12 @@ void SettingsPage::setupUI()
     saveButton_->setMinimumWidth(120);
     connect(saveButton_, &QPushButton::clicked, this, &SettingsPage::onSave);
 
-    // Layout: backButton | stretch | dirty | Retour | Enregistrer
+    // Layout: backButton | cancelButton | stretch | dirty | stretch | saveButton
     actionBarLayout_->addWidget(backButton_);
+    actionBarLayout_->addWidget(cancelButton_);
     actionBarLayout_->addStretch();
     actionBarLayout_->addWidget(dirtyIndicator_);
-    actionBarLayout_->addWidget(cancelButton_);
+    actionBarLayout_->addStretch();
     actionBarLayout_->addWidget(saveButton_);
 
     mainLayout_->addWidget(actionBar_);
