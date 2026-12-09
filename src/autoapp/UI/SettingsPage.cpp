@@ -35,6 +35,7 @@
 #include <f1x/openauto/autoapp/UI/UiConstants.hpp>
 #include <f1x/openauto/autoapp/Configuration/IConfiguration.hpp>
 #include <f1x/openauto/autoapp/Configuration/Configuration.hpp>
+#include <f1x/openauto/autoapp/Projection/InputSourceKeycodes.hpp>
 #include <f1x/openauto/Common/Log.hpp>
 
 using namespace f1x::openauto::autoapp::configuration;
@@ -482,37 +483,18 @@ void SettingsPage::buildInputsButtonsDetail(SettingsDetailView* view)
     connect(touchRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
     view->contentLayout()->addWidget(touchRow);
 
-    // 16 boutons - grille de chips
+    // 16 boutons - grille de chips (from shared InputSourceKeycodes)
     QMap<QString, bool> buttonChips;
     const auto& buttonCodes = config_->getButtonCodes();
     auto hasCode = [&](aasdk::proto::enums::ButtonCode::Enum code) {
         return std::find(buttonCodes.begin(), buttonCodes.end(), code) != buttonCodes.end();
     };
 
-    // Mapping code -> label court
-    struct ButtonMap { aasdk::proto::enums::ButtonCode::Enum code; const char* label; };
-    static const ButtonMap BUTTONS[] = {
-        {aasdk::proto::enums::ButtonCode::NEXT, "⏭"},
-        {aasdk::proto::enums::ButtonCode::PREV, "⏮"},
-        {aasdk::proto::enums::ButtonCode::TOGGLE_PLAY, "⏯"},
-        {aasdk::proto::enums::ButtonCode::PLAY, "▶"},
-        {aasdk::proto::enums::ButtonCode::PAUSE, "⏸"},
-        {aasdk::proto::enums::ButtonCode::HOME, "🏠"},
-        {aasdk::proto::enums::ButtonCode::BACK, "↩"},
-        {aasdk::proto::enums::ButtonCode::ENTER, "⏎"},
-        {aasdk::proto::enums::ButtonCode::UP, "↑"},
-        {aasdk::proto::enums::ButtonCode::DOWN, "↓"},
-        {aasdk::proto::enums::ButtonCode::LEFT, "←"},
-        {aasdk::proto::enums::ButtonCode::RIGHT, "→"},
-        {aasdk::proto::enums::ButtonCode::MICROPHONE_1, "🎤"},
-        {aasdk::proto::enums::ButtonCode::CALL_END, "📞"},
-        {aasdk::proto::enums::ButtonCode::PHONE, "☎"},
-        {aasdk::proto::enums::ButtonCode::SCROLL_WHEEL, "🔄"},
-    };
-
-    for(const auto& bm : BUTTONS)
+    // Use shared button code list — single source of truth for legacy Input channel
+    const auto supportedCodes = projection::getSupportedButtonCodes();
+    for(const auto& info : supportedCodes)
     {
-        buttonChips[QString(bm.label)] = hasCode(bm.code);
+        buttonChips[QString(info.label)] = hasCode(info.code);
     }
 
     auto* chipsRow = createChipsGridRow(QStringLiteral("Boutons mappés"), buttonChips, "buttonCodes");

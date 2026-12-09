@@ -92,6 +92,38 @@ inline uint32_t toAndroidKeycode(aasdk::proto::enums::ButtonCode::Enum code)
     }
 }
 
+// Supported button codes for UI (legacy Input channel).
+// Single source of truth: if proto adds codes, update here only.
+struct ButtonCodeInfo
+{
+    aasdk::proto::enums::ButtonCode::Enum code;
+    const char* label;           // Short symbol for UI (emoji/unicode)
+    const char* description;     // Human-readable name for tooltips
+};
+
+inline std::vector<ButtonCodeInfo> getSupportedButtonCodes()
+{
+    using ButtonCode = aasdk::proto::enums::ButtonCode;
+    return {
+        {ButtonCode::NEXT,           "⏭", "Next track"},
+        {ButtonCode::PREV,           "⏮", "Previous track"},
+        {ButtonCode::TOGGLE_PLAY,    "⏯", "Play/Pause toggle"},
+        {ButtonCode::PLAY,           "▶", "Play"},
+        {ButtonCode::PAUSE,          "⏸", "Pause"},
+        {ButtonCode::HOME,           "🏠", "Home"},
+        {ButtonCode::BACK,           "↩", "Back"},
+        {ButtonCode::ENTER,          "⏎", "Enter/Select"},
+        {ButtonCode::UP,             "↑", "D-pad Up"},
+        {ButtonCode::DOWN,           "↓", "D-pad Down"},
+        {ButtonCode::LEFT,           "←", "D-pad Left"},
+        {ButtonCode::RIGHT,          "→", "D-pad Right"},
+        {ButtonCode::MICROPHONE_1,   "🎤", "Voice/Microphone"},
+        {ButtonCode::CALL_END,       "📞", "End call"},
+        {ButtonCode::PHONE,          "☎", "Phone"},
+        {ButtonCode::SCROLL_WHEEL,   "🔄", "Scroll wheel/Rotary"},
+    };
+}
+
 }
 }
 }
