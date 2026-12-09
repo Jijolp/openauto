@@ -52,7 +52,8 @@ void QtVideoOutput::createVideoOutput()
 {
     OPENAUTO_LOG(debug) << "[QtVideoOutput] create.";
     videoWidget_ = new QVideoWidget(ui::HuEvents::videoHost());
-    mediaPlayer_ = std::make_unique<QMediaPlayer>(nullptr, QMediaPlayer::StreamPlayback);
+    // Pass 'this' as parent so QMediaPlayer is auto-deleted with QtVideoOutput
+    mediaPlayer_ = std::make_unique<QMediaPlayer>(this, QMediaPlayer::StreamPlayback);
 }
 
 
