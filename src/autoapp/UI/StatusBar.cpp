@@ -6,6 +6,7 @@
 #include <QHBoxLayout>
 #include <QPainter>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QTime>
 #include <f1x/openauto/autoapp/UI/MercedesLogo.hpp>
 #include <f1x/openauto/autoapp/UI/StatusBar.hpp>
@@ -22,7 +23,11 @@ namespace ui
 
 StatusBar::StatusBar(QWidget* parent)
     : QWidget(parent)
-    , layout_(new QHBoxLayout(this))
+    , stack_(new QStackedWidget(this))
+    , homeContainer_(new QWidget(stack_))
+    , homeLayout_(new QHBoxLayout(homeContainer_))
+    , titledContainer_(new QWidget(stack_))
+    , titledLayout_(new QHBoxLayout(titledContainer_))
     , labelClock_(new QLabel(this))
     , labelTemp_(new QLabel(QStringLiteral("--°"), this))
     , labelSignal_(new QLabel(QStringLiteral("NO SIG"), this))
@@ -56,7 +61,6 @@ StatusBar::StatusBar(QWidget* parent)
     // changing active state triggers repaint which conflicts with
     // race page fade animation (StackAll + opacity effect).
     connect(backButton_, &QPushButton::pressed, this, &StatusBar::backClicked);
-    backButton_->hide();
 
     titleLabel_->setObjectName(QStringLiteral("statusTitle"));
     QFont titleFont(QStringLiteral("Inter"));
@@ -64,23 +68,72 @@ StatusBar::StatusBar(QWidget* parent)
     titleFont.setWeight(QFont::DemiBold);
     titleFont.setLetterSpacing(QFont::PercentageSpacing, UiConstants::QUADRANT_LABEL_SPACING_PCT);
     titleLabel_->setFont(titleFont);
-    titleLabel_->hide();
 
-    // 40px bar, content ~22px clock + 18px temp = ~24px: top margin 6px
-    // centers vertically (§42: was hugging top edge).
-    layout_->setContentsMargins(UiConstants::STATUS_BAR_MARGIN, 6,
-                                UiConstants::STATUS_BAR_MARGIN, 0);
-    layout_->setSpacing(8);
-    // Home layout (unchanged): clock | temp | ... | NO SIG. Every child
-    // explicitly V-centered (§40: default alignment hugged the top edge).
-    layout_->addWidget(labelClock_, 0, Qt::AlignVCenter);
-    layout_->addWidget(labelTemp_, 0, Qt::AlignVCenter);
-    layout_->addStretch();
-    layout_->addWidget(labelSignal_, 0, Qt::AlignVCenter);
+    // Build both layouts once at startup
+    buildHomeLayout();
+    buildTitledLayout();
+
+    // Stacked widget setup
+    stack_->addWidget(homeContainer_);
+    stack_->addWidget(titledContainer_);
+    stack_->setCurrentIndex(0);
+
+    // Main layout for StatusBar
+    auto* mainLayout = new QHBoxLayout(this);
+    mainLayout->setContentsMargins(0, 0, 0, 0);
+    mainLayout->addWidget(stack_);
 
     connect(timer_, &QTimer::timeout, this, &StatusBar::updateClock);
     timer_->start(1000);
     this->updateClock();
+}
+
+void StatusBar::buildHomeLayout()
+{
+    // Home layout: backButton | clock | temp | stretch | signal
+    // Note: backButton is hidden by default, shown when titled
+    homeLayout_->setContentsMargins(UiConstants::STATUS_BAR_MARGIN, 6,
+                                    UiConstants::STATUS_BAR_MARGIN, 0);
+    homeLayout_->setSpacing(8);
+
+    // Placeholder for backButton (hidden in home)
+    homeLayout_->addWidget(backButton_, 0, Qt::AlignVCenter);
+    homeLayout_->addSpacing(10);
+    homeLayout_->addWidget(labelClock_, 0, Qt::AlignVCenter);
+    homeLayout_->addWidget(labelTemp_, 0, Qt::AlignVCenter);
+    homeLayout_->addStretch();
+    homeLayout_->addWidget(labelSignal_, 0, Qt::AlignVCenter);
+}
+
+void StatusBar::buildTitledLayout()
+{
+    // Titled layout: backButton | title | stretch | temp | clock
+    titledLayout_->setContentsMargins(UiConstants::STATUS_BAR_MARGIN, 6,
+                                      UiConstants::STATUS_BAR_MARGIN, 0);
+    titledLayout_->setSpacing(8);
+
+    titledLayout_->addWidget(backButton_, 0, Qt::AlignVCenter);
+    titledLayout_->addSpacing(10);
+    titledLayout_->addWidget(titleLabel_, 0, Qt::AlignVCenter);
+    titledLayout_->addStretch();
+    titledLayout_->addWidget(labelTemp_, 0, Qt::AlignVCenter);
+    titledLayout_->addWidget(labelClock_, 0, Qt::AlignVCenter);
+}
+
+void StatusBar::showHomeLayout()
+{
+    stack_->setCurrentIndex(0);
+    backButton_->hide();
+    titleLabel_->hide();
+    labelSignal_->show();
+}
+
+void StatusBar::showTitledLayout()
+{
+    stack_->setCurrentIndex(1);
+    backButton_->show();
+    titleLabel_->show();
+    labelSignal_->hide();
 }
 
 void StatusBar::setNightMode(bool on)
@@ -104,51 +157,20 @@ void StatusBar::setTempPlaceholder()
 
 void StatusBar::setTitle(const QString& title)
 {
-    // Back button ALWAYS visible (logo only, no border/bg) in the status bar,
-    // except when AA video is connected (handled by MainWindow calling hide()).
+    // Empty title = home layout; non-empty = titled page layout.
     const bool titled = !title.isEmpty();
     if(titled)
     {
         titleLabel_->setText(title.toUpper());
     }
-    // backButton_ is always visible here; MainWindow hides the whole bar for AA video.
-    backButton_->setVisible(true);
-    titleLabel_->setVisible(titled);
-    // Signal only in home layout (empty title).
-    labelSignal_->setVisible(!titled);
-    this->relayout(titled);
-}
-
-void StatusBar::relayout(bool titled)
-{
-    // Reorder the same widgets (takeAt releases, never deletes widgets;
-    // spacers are deleted). Home order is byte-identical to the ctor.
-    QLayoutItem* item = nullptr;
-    while((item = layout_->takeAt(0)) != nullptr)
+    if(titled)
     {
-        if(item->widget() == nullptr)
-        {
-            delete item;
-        }
+        showTitledLayout();
     }
-    if(!titled)
+    else
     {
-        // Home layout: back logo | clock | temp | ... | NO SIG
-        // Add small spacing between back logo and clock to avoid overlap.
-        layout_->addWidget(backButton_, 0, Qt::AlignVCenter);
-        layout_->addSpacing(10);
-        layout_->addWidget(labelClock_, 0, Qt::AlignVCenter);
-        layout_->addWidget(labelTemp_, 0, Qt::AlignVCenter);
-        layout_->addStretch();
-        layout_->addWidget(labelSignal_, 0, Qt::AlignVCenter);
-        return;
+        showHomeLayout();
     }
-    layout_->addWidget(backButton_, 0, Qt::AlignVCenter);
-    layout_->addSpacing(10);
-    layout_->addWidget(titleLabel_, 0, Qt::AlignVCenter);
-    layout_->addStretch();
-    layout_->addWidget(labelTemp_, 0, Qt::AlignVCenter);
-    layout_->addWidget(labelClock_, 0, Qt::AlignVCenter);
 }
 
 void StatusBar::paintEvent(QPaintEvent*)

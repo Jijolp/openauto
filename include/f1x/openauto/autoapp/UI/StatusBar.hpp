@@ -10,11 +10,13 @@
 #pragma once
 
 #include <QLabel>
+#include <QStackedWidget>
 #include <QTimer>
 #include <QWidget>
 
 class QHBoxLayout;
 class QPushButton;
+class QWidget;
 
 namespace f1x
 {
@@ -49,9 +51,17 @@ private slots:
     void updateClock();
 
 private:
-    void relayout(bool titled);
+    void buildHomeLayout();
+    void buildTitledLayout();
+    void showHomeLayout();
+    void showTitledLayout();
 
-    QHBoxLayout* layout_;
+    QStackedWidget* stack_;
+    QWidget* homeContainer_;
+    QHBoxLayout* homeLayout_;
+    QWidget* titledContainer_;
+    QHBoxLayout* titledLayout_;
+
     QLabel* labelClock_;
     QLabel* labelTemp_;
     QLabel* labelSignal_;
