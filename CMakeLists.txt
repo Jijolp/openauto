@@ -83,6 +83,13 @@ else()
     add_definitions(-DUSE_CAN=0)
 endif()
 
+# Unit tests (OFF by default). Re-enable with -DOPENAUTO_TEST=ON.
+option(OPENAUTO_TEST "Build unit tests" OFF)
+if(OPENAUTO_TEST)
+    find_package(Boost REQUIRED COMPONENTS unit_test_framework log log_setup thread system)
+    add_definitions(-DOPENAUTO_TEST -DBOOST_TEST_NO_MAIN)
+endif()
+
 include_directories(${CMAKE_CURRENT_BINARY_DIR}
                     ${Qt5Multimedia_INCLUDE_DIRS}
                     ${Qt5MultimediaWidgets_INCLUDE_DIRS}
@@ -146,4 +153,90 @@ target_link_libraries(btservice
                         ${Qt5MultimediaWidgets_LIBRARIES}
                         ${PROTOBUF_LIBRARIES}
                         ${AASDK_PROTO_LIBRARIES})
+endif()
+
+if(OPENAUTO_TEST)
+    set(test_sources_directory ${sources_directory})
+    set(test_include_directory ${include_directory})
+    file(GLOB_RECURSE test_source_files ${test_sources_directory}/*.ut.cpp)
+    file(GLOB_RECURSE test_include_files ${test_include_directory}/*.hpp)
+    if(NOT OPENAUTO_ENABLE_BLUETOOTH)
+        list(REMOVE_ITEM test_include_files
+            ${test_include_directory}/f1x/openauto/autoapp/Projection/LocalBluetoothDevice.hpp
+            ${test_include_directory}/f1x/openauto/autoapp/Projection/RemoteBluetoothDevice.hpp
+            ${test_include_directory}/f1x/openauto/autoapp/Projection/IBluetoothDevice.hpp
+            ${test_include_directory}/f1x/openauto/autoapp/Projection/DummyBluetoothDevice.hpp
+            ${test_include_directory}/f1x/openauto/autoapp/Service/BluetoothService.hpp
+            ${test_include_directory}/f1x/openauto/btservice/IAndroidBluetoothService.hpp
+            ${test_include_directory}/f1x/openauto/btservice/IAndroidBluetoothServer.hpp
+            ${test_include_directory}/f1x/openauto/btservice/AndroidBluetoothService.hpp
+            ${test_include_directory}/f1x/openauto/btservice/AndroidBluetoothServer.hpp)
+    endif()
+    message(STATUS "Test sources: ${test_source_files}")
+
+    # Create a library from autoapp sources (excluding main.cpp) for testing
+    file(GLOB_RECURSE autoapp_lib_sources ${autoapp_sources_directory}/*.cpp)
+    list(FILTER autoapp_lib_sources EXCLUDE REGEX ".*autoapp\\.cpp$")
+    if(NOT OPENAUTO_ENABLE_BLUETOOTH)
+        list(REMOVE_ITEM autoapp_lib_sources
+            ${autoapp_sources_directory}/Projection/LocalBluetoothDevice.cpp
+            ${autoapp_include_directory}/Projection/LocalBluetoothDevice.hpp)
+    endif()
+
+    add_library(autoapp_lib STATIC ${autoapp_lib_sources})
+
+    target_include_directories(autoapp_lib PUBLIC
+        ${include_directory}
+        ${CMAKE_CURRENT_BINARY_DIR}
+        ${AASDK_INCLUDE_DIRS}
+        ${AASDK_PROTO_INCLUDE_DIRS}
+        ${Boost_INCLUDE_DIRS}
+        ${LIBUSB_1_INCLUDE_DIRS}
+        ${PROTOBUF_INCLUDE_DIR}
+        ${OPENSSL_INCLUDE_DIR}
+        ${RTAUDIO_INCLUDE_DIRS}
+        ${Qt5Multimedia_INCLUDE_DIRS}
+        ${Qt5MultimediaWidgets_INCLUDE_DIRS}
+        ${Qt5Svg_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(autoapp_lib
+        ${Boost_LIBRARIES}
+        ${Qt5Multimedia_LIBRARIES}
+        ${Qt5MultimediaWidgets_LIBRARIES}
+        ${Qt5Svg_LIBRARIES}
+        ${LIBUSB_1_LIBRARIES}
+        ${PROTOBUF_LIBRARIES}
+        ${RTAUDIO_LIBRARIES}
+        ${AASDK_PROTO_LIBRARIES}
+        ${AASDK_LIBRARIES}
+    )
+
+    add_executable(openauto_ut ${test_source_files} ${test_include_files} ${test_sources_directory}/ut/main.cpp)
+
+    target_include_directories(openauto_ut PRIVATE
+        ${include_directory}
+        ${CMAKE_CURRENT_BINARY_DIR}
+        ${AASDK_INCLUDE_DIRS}
+        ${AASDK_PROTO_INCLUDE_DIRS}
+    )
+
+    target_link_libraries(openauto_ut
+        autoapp_lib
+        Boost::unit_test_framework
+        Boost::log
+        Boost::log_setup
+        Boost::thread
+        Boost::system
+        ${Qt5Multimedia_LIBRARIES}
+        ${Qt5MultimediaWidgets_LIBRARIES}
+        ${Qt5Svg_LIBRARIES}
+        ${LIBUSB_1_LIBRARIES}
+        ${PROTOBUF_LIBRARIES}
+        ${RTAUDIO_LIBRARIES}
+        ${AASDK_PROTO_LIBRARIES}
+        ${AASDK_LIBRARIES}
+    )
+
+    add_test(NAME openauto_ut COMMAND openauto_ut)
 endif()

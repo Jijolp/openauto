@@ -1,22 +1,19 @@
 /*
-*  This file is part of openauto project.
-*  Copyright (C) 2018 f1x.studio (Michal Szwaj)
-*
-*  openauto is free software: you can redistribute it and/or modify
-*  it under the terms of the GNU General Public License as published by
-*  the Free Software Foundation; either version 3 of the License, or
-*  (at your option) any later version.
-
-*  openauto is distributed in the hope that it will be useful,
-*  but WITHOUT ANY WARRANTY; without even the implied warranty of
-*  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-*  GNU General Public License for more details.
-*
-*  You should have received a copy of the GNU General Public License
-*  along with openauto. If not, see <http://www.gnu.org/licenses/>.
-*/
+ *  This file is part of openauto project.
+ *  Copyright (C) 2018 f1x.studio (Michal Szwaj)
+ *
+ *  openauto is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with openauto. If not, see <http://www.gnu.org/licenses/>.
+ */
 
 #pragma once
+
+#include <ostream>
 
 namespace f1x
 {
@@ -29,9 +26,19 @@ namespace configuration
 
 enum class HandednessOfTrafficType
 {
-    LEFT_HAND_DRIVE,
-    RIGHT_HAND_DRIVE
+    LEFT_HAND_DRIVE = 0,
+    RIGHT_HAND_DRIVE = 1
 };
+
+inline std::ostream& operator<<(std::ostream& os, HandednessOfTrafficType value)
+{
+    switch(value)
+    {
+        case HandednessOfTrafficType::LEFT_HAND_DRIVE: return os << "LEFT_HAND_DRIVE";
+        case HandednessOfTrafficType::RIGHT_HAND_DRIVE: return os << "RIGHT_HAND_DRIVE";
+    }
+    return os << "UNKNOWN";
+}
 
 }
 }
