@@ -298,6 +298,7 @@ void SettingsPage::showCategoriesView()
     detailStack_->setCurrentIndex(0);
     currentCategory_ = -1;
     updateActionBarForView(VIEW_CATEGORIES);
+    emit categoryTitleChanged(QStringLiteral("PARAMÈTRES"));
 }
 
 void SettingsPage::showDetailView(int categoryIndex)
@@ -310,6 +311,7 @@ void SettingsPage::showDetailView(int categoryIndex)
     viewStack_->setCurrentIndex(VIEW_DETAIL);
     loadCategoryIntoDetail(categoryIndex);
     updateActionBarForView(VIEW_DETAIL);
+    emit categoryTitleChanged(CATEGORIES[categoryIndex].title);
 }
 
 void SettingsPage::updateActionBarForView(ViewMode mode)
@@ -323,12 +325,12 @@ void SettingsPage::updateActionBarForView(ViewMode mode)
     if(isDetail)
     {
         backButton_->setToolTip(QStringLiteral("Retour aux catégories"));
-        cancelButton_->setText(QStringLiteral("Annuler"));
+        cancelButton_->setText(QStringLiteral("Retour"));
         saveButton_->setText(QStringLiteral("Enregistrer"));
     }
     else
     {
-        cancelButton_->setText(QStringLiteral("Annuler"));
+        cancelButton_->setText(QStringLiteral("Retour"));
         saveButton_->setText(QStringLiteral("Enregistrer"));
     }
 }

@@ -1151,6 +1151,9 @@ QWidget* MainWindow::buildSettingsPage()
     connect(settingsPageWidget_, &SettingsPage::cancelRequested, this, [this]() {
         this->showHomePage(); // Return home on cancel
     });
+    connect(settingsPageWidget_, &SettingsPage::categoryTitleChanged, this, [this](const QString& title) {
+        statusBar_->setTitle(title);
+    });
 
     return settingsPageWidget_;
 }

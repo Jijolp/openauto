@@ -76,6 +76,7 @@ signals:
     void saveRequested();
     void cancelRequested();
     void backToCategories();
+    void categoryTitleChanged(const QString& title);
 
 private slots:
     void onCategorySelected(int categoryIndex);
