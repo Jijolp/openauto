@@ -165,10 +165,11 @@ namespace openauto
                                                      UiConstants::HOME_OUTER_MARGIN);
                 actionBarLayout_->setSpacing(12);
 
-                // Back button (visible in detail view)
+                // Back button (visible in detail view) - uses local SVG icon
                 backButton_ = new QPushButton(actionBar_);
                 backButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
-                backButton_->setIcon(QIcon::fromTheme(QStringLiteral("go-previous")));
+                QString iconPath = QCoreApplication::applicationDirPath() + QStringLiteral("/../assets/icons/chevron-left.svg");
+                backButton_->setIcon(QIcon(iconPath));
                 backButton_->setIconSize(QSize(24, 24));
                 backButton_->setFixedSize(UiConstants::SETTINGS_BACK_BUTTON_SIZE,
                                           UiConstants::SETTINGS_BACK_BUTTON_SIZE);
