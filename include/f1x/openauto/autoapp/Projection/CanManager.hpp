@@ -118,11 +118,12 @@ public:
 
     // Register an input handler for button events (InputService/InputSourceService).
     // Called when AA session starts. Returns a token to unregister.
+    // Takes shared_ptr to track lifetime; stores weak_ptr internally.
     struct RegistrationToken
     {
         size_t id;
     };
-    RegistrationToken registerButtonHandler(IInputDeviceEventHandler& handler);
+    RegistrationToken registerButtonHandler(IInputDeviceEventHandlerPtr handler);
 
     // Unregister a button handler (called when AA session ends).
     void unregisterButtonHandler(const RegistrationToken& token);
@@ -150,7 +151,7 @@ private:
 #endif
     std::atomic<bool> sessionActive_{false};
     std::mutex handlersMutex_;
-    std::vector<std::pair<size_t, IInputDeviceEventHandler*>> buttonHandlers_;
+    std::vector<std::pair<size_t, IInputDeviceEventHandlerWeakPtr>> buttonHandlers_;
     size_t nextHandlerId_{1};
 };
 

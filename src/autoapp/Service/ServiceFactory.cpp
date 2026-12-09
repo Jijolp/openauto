@@ -169,10 +169,11 @@ void ServiceFactory::createInputServices(ServiceList& serviceList, aasdk::messen
 
     // MISSION 1: Register both input services with CanManager for button events.
     // CanManager will forward button events only when session is active.
+    // Pass shared_ptr so CanManager can track lifetime via weak_ptr.
     if(canManager_)
     {
-        canManager_->registerButtonHandler(*legacyInput);
-        canManager_->registerButtonHandler(*modernInput);
+        canManager_->registerButtonHandler(legacyInput);
+        canManager_->registerButtonHandler(modernInput);
         OPENAUTO_LOG(info) << "[ServiceFactory] Registered input services with CanManager.";
     }
 

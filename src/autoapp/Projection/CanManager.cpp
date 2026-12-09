@@ -85,17 +85,17 @@ void CanManager::stop()
 #endif
 }
 
-CanManager::RegistrationToken CanManager::registerButtonHandler(IInputDeviceEventHandler& handler)
+CanManager::RegistrationToken CanManager::registerButtonHandler(IInputDeviceEventHandlerPtr handler)
 {
 #ifdef USE_CAN
     std::lock_guard<std::mutex> lock(handlersMutex_);
     RegistrationToken token{nextHandlerId_++};
-    buttonHandlers_.emplace_back(token.id, &handler);
+    buttonHandlers_.emplace_back(token.id, handler);
 
     // Also add to CanBridge's extra handlers so it receives events
     if (canBridge_)
     {
-        canBridge_->addEventHandler(handler);
+        canBridge_->addEventHandler(*handler);
     }
 
     sessionActive_.store(true);
@@ -145,9 +145,21 @@ void CanManager::onCanButtonEvent(const ButtonEvent& event)
     if (sessionActive_.load())
     {
         std::lock_guard<std::mutex> lock(handlersMutex_);
-        for (auto& p : buttonHandlers_)
+        // Iterate and clean up expired weak_ptrs
+        auto it = buttonHandlers_.begin();
+        while (it != buttonHandlers_.end())
         {
-            p.second->onButtonEvent(event);
+            if (auto handler = it->second.lock())
+            {
+                handler->onButtonEvent(event);
+                ++it;
+            }
+            else
+            {
+                // Handler destroyed, remove expired entry
+                OPENAUTO_LOG(info) << "[CanManager] removing expired button handler";
+                it = buttonHandlers_.erase(it);
+            }
         }
     }
     else
