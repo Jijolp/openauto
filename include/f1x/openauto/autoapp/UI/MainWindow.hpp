@@ -128,6 +128,17 @@ private:
     // AA waiting placeholder text follows phone presence (§45).
     void refreshAaPlaceholder();
 
+    // Constructor helpers (extracted for readability)
+    void setupCentralWidget();
+    void setupStack();
+    void setupStatusBar();
+    void setupEmbeddedSettings();
+    void setupAaCluster();
+    void setupOverlays();
+    void setupConnections();
+    void setupShortcuts();
+    void setupSplash();
+
     StatusBar* statusBar_;
     QStackedWidget* stack_;
     QWidget* homePage_;

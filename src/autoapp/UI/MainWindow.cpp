@@ -136,152 +136,16 @@ MainWindow::MainWindow(QWidget* embeddedSettings,
     , night_(false)
     , splashActive_(false)
 {
-    auto* central = new QWidget(this);
-    auto* layout = new QVBoxLayout(central);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-    // Item4: the stack takes the WHOLE window — the status bar floats
-    // above it (video is full-height, no longer squashed by a 40px layout row).
-    // Status bar is NOT transparent for mouse events anymore (§41): it has
-    // interactive elements (back button). InputDevice exempts status-bar
-    // taps from phone forwarding via isStatusBarChild/statusBarGeometry.
-    layout->addWidget(stack_, 1);
-    this->setCentralWidget(central);
-    // statusBar_->setAttribute(Qt::WA_TransparentForMouseEvents, true);  // REMOVED
-
-    // FIX UI-2b video: keep every page rendered at all times, stacked —
-    // the GStreamer sink behind QVideoWidget loses its overlay window on
-    // unmap (hide) and never re-acquires it on remap (show) → black or
-    // deformed frame on return. StackAll keeps the video window mapped
-    // under the opaque pages (home/settings cover it visually, capture
-    // all input as the top widgets). See BUILD_NOTES §24.
-    // (StackingMode lives on QStackedLayout; QStackedWidget's internal
-    // layout is one — documented relationship.)
-    if(auto* stackedLayout = qobject_cast<QStackedLayout*>(stack_->layout()))
-    {
-        stackedLayout->setStackingMode(QStackedLayout::StackAll);
-    }
-
-    homePage_ = this->buildHomePage();
-    aaPage_ = this->buildAAPage();
-    settingsPage_ = this->buildSettingsPage();
-    racePage_ = this->buildRacePage();
-    carPage_ = this->buildCarPage();
-    stack_->addWidget(homePage_);      // HOME_PAGE = 0
-    stack_->addWidget(aaPage_);        // AA_PAGE = 1
-    stack_->addWidget(settingsPage_);  // SETTINGS_PAGE = 2
-    stack_->addWidget(racePage_);      // RACE_PAGE = 3
-    stack_->addWidget(carPage_);       // CAR_PAGE = 4
-    stack_->setCurrentIndex(HOME_PAGE);
-    this->layoutStatusOverlay();
-    HuEvents::setAaPageActive(false);
-    statusBar_->setTitle(QString());
-
-    HuEvents::setVideoHost(aaPage_);
-    HuEvents::updateVideoHostGeometry();
-    HuEvents::setStatusBar(statusBar_);
-    HuEvents::updateStatusBarGeometry();
-
-    // Phase 2: Hide the old SettingsWindow (embeddedSettings_) completely
-    // It's only used as a bridge to IConfiguration via SettingsPage
-    if(embeddedSettings_ != nullptr)
-    {
-        embeddedSettings_->hide();
-        embeddedSettings_->setParent(nullptr); // Detach from any parent
-    }
-
-    // Bouton logo AA seul : flottant au-dessus de la vidéo, décalé à
-    // gauche de la zone infos AA (5G/horloge en bas à droite). Enfant de
-    // la page AA : visible seulement quand AA est au-dessus (StackAll).
-    // Seul le bouton prend les clics (le conteneur est transparent).
-    aaCluster_ = new QWidget(aaPage_);
-    aaCluster_->setObjectName(QStringLiteral("aaCluster"));
-    aaCluster_->setAttribute(Qt::WA_StyledBackground, true);
-    aaCluster_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    aaCluster_->setFocusPolicy(Qt::NoFocus);
-    auto* clusterLayout = new QHBoxLayout(aaCluster_);
-    clusterLayout->setContentsMargins(0, 0, 0, 0);
-    clusterLayout->setSpacing(0);
-    aaHomeButton_ = new QPushButton(aaCluster_);
-    aaHomeButton_->setObjectName(QStringLiteral("aaFloatingButton"));
-    aaHomeButton_->setFixedSize(UiConstants::AA_FLOAT_BUTTON_SIZE, UiConstants::AA_FLOAT_BUTTON_SIZE);
-    aaHomeButton_->setFlat(true);
-    aaHomeButton_->setFocusPolicy(Qt::NoFocus);
-    aaHomeButton_->setCursor(Qt::PointingHandCursor);
-    aaHomeLogo_ = new MercedesLogo(aaHomeButton_, UiConstants::AA_FLOAT_ICON_SIZE);
-    aaHomeLogo_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
-    aaHomeLogo_->setColor(QColor(0xC8, 0xC8, 0xCC));
-    aaHomeLogo_->move((UiConstants::AA_FLOAT_BUTTON_SIZE - UiConstants::AA_FLOAT_ICON_SIZE) / 2,
-                      (UiConstants::AA_FLOAT_BUTTON_SIZE - UiConstants::AA_FLOAT_ICON_SIZE) / 2);
-    clusterLayout->addWidget(aaHomeButton_);
-    HuEvents::setAaOverlay(aaCluster_);
-    HuEvents::updateAaOverlayGeometry();
-    connect(aaHomeButton_, &QPushButton::clicked, this, &MainWindow::showHomePage);
-    connect(aaHomeButton_, &QPushButton::pressed, this, [this]() {
-        if(aaHomeLogo_ != nullptr) { aaHomeLogo_->setActive(true); }
-    });
-    connect(aaHomeButton_, &QPushButton::released, this, [this]() {
-        if(aaHomeLogo_ != nullptr) { aaHomeLogo_->setActive(false); }
-    });
-    aaCluster_->hide();
-
-    // Overlays cover the whole MainWindow (including status bar).
-    splash_->hide();
-    screenOff_->hide();
-
-    connect(&HuEvents::instance(), &HuEvents::videoStarted, this, &MainWindow::onVideoStarted);
-    connect(&HuEvents::instance(), &HuEvents::videoStopped, this, &MainWindow::onVideoStopped);
-    connect(&HuEvents::instance(), &HuEvents::nightModeChanged, this, &MainWindow::setNightMode);
-    connect(&HuEvents::instance(), &HuEvents::tempExtChanged, this, &MainWindow::onTempExt);
-    connect(&HuEvents::instance(), &HuEvents::phoneConnectedChanged, this, &MainWindow::onPhoneConnected);
-    connect(&HuEvents::instance(), &HuEvents::ignitionChanged, this, &MainWindow::onIgnition);
-    connect(statusBar_, &StatusBar::backClicked, this, &MainWindow::onStatusBack);
-    connect(splash_, &SplashOverlay::shrinkStarted, this, &MainWindow::onSplashShrinkStarted);
-    connect(splash_, &SplashOverlay::finished, this, &MainWindow::onSplashFinished);
-    connect(screenOff_, &ScreenOffOverlay::wakeRequested, this, &MainWindow::onScreenOffWake);
-
-    connect(new QShortcut(QKeySequence(Qt::Key_S), this), &QShortcut::activated, this, &MainWindow::openSettings);
-    connect(new QShortcut(QKeySequence(Qt::Key_E), this), &QShortcut::activated, this, &MainWindow::exit);
-    connect(new QShortcut(QKeySequence(Qt::Key_C), this), &QShortcut::activated, this, &MainWindow::toggleCursor);
-    connect(new QShortcut(QKeySequence(Qt::Key_W), this), &QShortcut::activated, this, &MainWindow::openConnectDialog);
-    connect(new QShortcut(QKeySequence(Qt::Key_1), this), &QShortcut::activated, this, &MainWindow::showHomePage);
-    connect(new QShortcut(QKeySequence(Qt::Key_2), this), &QShortcut::activated, this, &MainWindow::showAAPage);
-    connect(new QShortcut(QKeySequence(Qt::Key_3), this), &QShortcut::activated, this, &MainWindow::showSettingsPage);
-    connect(new QShortcut(QKeySequence(Qt::Key_4), this), &QShortcut::activated, this, &MainWindow::showRacePage);
-
+    setupCentralWidget();
+    setupStack();
+    setupStatusBar();
+    setupEmbeddedSettings();
+    setupAaCluster();
+    setupOverlays();
+    setupConnections();
+    setupShortcuts();
     this->applyTheme();
-
-    // Splash: holds ~800ms of real init (config/CanBridge). Interruptible
-    // by AA-connect at any moment → jump to final then auto-switch.
-    if(!qEnvironmentVariableIsSet("OPENAUTO_NO_SPLASH"))
-    {
-        splashActive_ = true;
-        HuEvents::setSplashActive(true);
-        // Quadrants start invisible, will fade in staggered during shrink.
-        for(auto* eff : quadrantEffects_)
-        {
-            eff->setOpacity(0.0);
-        }
-        if(centerLogo_ != nullptr)
-        {
-            auto* eff = new QGraphicsOpacityEffect(centerLogo_);
-            eff->setOpacity(0.0);
-            centerLogo_->setGraphicsEffect(eff);
-            // Will be faded with first quadrant.
-        }
-        splash_->setGeometry(this->rect());
-        splash_->show();
-        splash_->raise();
-        QTimer::singleShot(80, splash_, [this]() { splash_->start(); });
-    }
-    else
-    {
-        // No splash dev mode: quadrants already visible.
-        for(auto* eff : quadrantEffects_)
-        {
-            eff->setOpacity(1.0);
-        }
-    }
+    setupSplash();
 }
 
 MainWindow::~MainWindow() = default;
@@ -1282,6 +1146,182 @@ void MainWindow::positionCenterLogo()
     const int y = gridCenter.y() - centerHit_->height() / 2;
     centerHit_->move(x, y);
     centerHit_->raise();
+}
+
+// ============================================================================
+// Constructor helpers — extracted for readability
+// ============================================================================
+
+void MainWindow::setupCentralWidget()
+{
+    auto* central = new QWidget(this);
+    auto* layout = new QVBoxLayout(central);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    // Item4: the stack takes the WHOLE window — the status bar floats
+    // above it (video is full-height, no longer squashed by a 40px layout row).
+    // Status bar is NOT transparent for mouse events anymore (§41): it has
+    // interactive elements (back button). InputDevice exempts status-bar
+    // taps from phone forwarding via isStatusBarChild/statusBarGeometry.
+    layout->addWidget(stack_, 1);
+    this->setCentralWidget(central);
+}
+
+void MainWindow::setupStack()
+{
+    // FIX UI-2b video: keep every page rendered at all times, stacked —
+    // the GStreamer sink behind QVideoWidget loses its overlay window on
+    // unmap (hide) and never re-acquires it on remap (show) → black or
+    // deformed frame on return. StackAll keeps the video window mapped
+    // under the opaque pages (home/settings cover it visually, capture
+    // all input as the top widgets). See BUILD_NOTES §24.
+    // (StackingMode lives on QStackedLayout; QStackedWidget's internal
+    // layout is one — documented relationship.)
+    if(auto* stackedLayout = qobject_cast<QStackedLayout*>(stack_->layout()))
+    {
+        stackedLayout->setStackingMode(QStackedLayout::StackAll);
+    }
+
+    homePage_ = this->buildHomePage();
+    aaPage_ = this->buildAAPage();
+    settingsPage_ = this->buildSettingsPage();
+    racePage_ = this->buildRacePage();
+    carPage_ = this->buildCarPage();
+    stack_->addWidget(homePage_);      // HOME_PAGE = 0
+    stack_->addWidget(aaPage_);        // AA_PAGE = 1
+    stack_->addWidget(settingsPage_);  // SETTINGS_PAGE = 2
+    stack_->addWidget(racePage_);      // RACE_PAGE = 3
+    stack_->addWidget(carPage_);       // CAR_PAGE = 4
+    stack_->setCurrentIndex(HOME_PAGE);
+}
+
+void MainWindow::setupStatusBar()
+{
+    this->layoutStatusOverlay();
+    HuEvents::setAaPageActive(false);
+    statusBar_->setTitle(QString());
+
+    HuEvents::setVideoHost(aaPage_);
+    HuEvents::updateVideoHostGeometry();
+    HuEvents::setStatusBar(statusBar_);
+    HuEvents::updateStatusBarGeometry();
+}
+
+void MainWindow::setupEmbeddedSettings()
+{
+    // Phase 2: Hide the old SettingsWindow (embeddedSettings_) completely
+    // It's only used as a bridge to IConfiguration via SettingsPage
+    if(embeddedSettings_ != nullptr)
+    {
+        embeddedSettings_->hide();
+        embeddedSettings_->setParent(nullptr); // Detach from any parent
+    }
+}
+
+void MainWindow::setupAaCluster()
+{
+    // Bouton logo AA seul : flottant au-dessus de la vidéo, décalé à
+    // gauche de la zone infos AA (5G/horloge en bas à droite). Enfant de
+    // la page AA : visible seulement quand AA est au-dessus (StackAll).
+    // Seul le bouton prend les clics (le conteneur est transparent).
+    aaCluster_ = new QWidget(aaPage_);
+    aaCluster_->setObjectName(QStringLiteral("aaCluster"));
+    aaCluster_->setAttribute(Qt::WA_StyledBackground, true);
+    aaCluster_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    aaCluster_->setFocusPolicy(Qt::NoFocus);
+    auto* clusterLayout = new QHBoxLayout(aaCluster_);
+    clusterLayout->setContentsMargins(0, 0, 0, 0);
+    clusterLayout->setSpacing(0);
+    aaHomeButton_ = new QPushButton(aaCluster_);
+    aaHomeButton_->setObjectName(QStringLiteral("aaFloatingButton"));
+    aaHomeButton_->setFixedSize(UiConstants::AA_FLOAT_BUTTON_SIZE, UiConstants::AA_FLOAT_BUTTON_SIZE);
+    aaHomeButton_->setFlat(true);
+    aaHomeButton_->setFocusPolicy(Qt::NoFocus);
+    aaHomeButton_->setCursor(Qt::PointingHandCursor);
+    aaHomeLogo_ = new MercedesLogo(aaHomeButton_, UiConstants::AA_FLOAT_ICON_SIZE);
+    aaHomeLogo_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    aaHomeLogo_->setColor(QColor(0xC8, 0xC8, 0xCC));
+    aaHomeLogo_->move((UiConstants::AA_FLOAT_BUTTON_SIZE - UiConstants::AA_FLOAT_ICON_SIZE) / 2,
+                      (UiConstants::AA_FLOAT_BUTTON_SIZE - UiConstants::AA_FLOAT_ICON_SIZE) / 2);
+    clusterLayout->addWidget(aaHomeButton_);
+    HuEvents::setAaOverlay(aaCluster_);
+    HuEvents::updateAaOverlayGeometry();
+    connect(aaHomeButton_, &QPushButton::clicked, this, &MainWindow::showHomePage);
+    connect(aaHomeButton_, &QPushButton::pressed, this, [this]() {
+        if(aaHomeLogo_ != nullptr) { aaHomeLogo_->setActive(true); }
+    });
+    connect(aaHomeButton_, &QPushButton::released, this, [this]() {
+        if(aaHomeLogo_ != nullptr) { aaHomeLogo_->setActive(false); }
+    });
+    aaCluster_->hide();
+}
+
+void MainWindow::setupOverlays()
+{
+    // Overlays cover the whole MainWindow (including status bar).
+    splash_->hide();
+    screenOff_->hide();
+}
+
+void MainWindow::setupConnections()
+{
+    connect(&HuEvents::instance(), &HuEvents::videoStarted, this, &MainWindow::onVideoStarted);
+    connect(&HuEvents::instance(), &HuEvents::videoStopped, this, &MainWindow::onVideoStopped);
+    connect(&HuEvents::instance(), &HuEvents::nightModeChanged, this, &MainWindow::setNightMode);
+    connect(&HuEvents::instance(), &HuEvents::tempExtChanged, this, &MainWindow::onTempExt);
+    connect(&HuEvents::instance(), &HuEvents::phoneConnectedChanged, this, &MainWindow::onPhoneConnected);
+    connect(&HuEvents::instance(), &HuEvents::ignitionChanged, this, &MainWindow::onIgnition);
+    connect(statusBar_, &StatusBar::backClicked, this, &MainWindow::onStatusBack);
+    connect(splash_, &SplashOverlay::shrinkStarted, this, &MainWindow::onSplashShrinkStarted);
+    connect(splash_, &SplashOverlay::finished, this, &MainWindow::onSplashFinished);
+    connect(screenOff_, &ScreenOffOverlay::wakeRequested, this, &MainWindow::onScreenOffWake);
+}
+
+void MainWindow::setupShortcuts()
+{
+    connect(new QShortcut(QKeySequence(Qt::Key_S), this), &QShortcut::activated, this, &MainWindow::openSettings);
+    connect(new QShortcut(QKeySequence(Qt::Key_E), this), &QShortcut::activated, this, &MainWindow::exit);
+    connect(new QShortcut(QKeySequence(Qt::Key_C), this), &QShortcut::activated, this, &MainWindow::toggleCursor);
+    connect(new QShortcut(QKeySequence(Qt::Key_W), this), &QShortcut::activated, this, &MainWindow::openConnectDialog);
+    connect(new QShortcut(QKeySequence(Qt::Key_1), this), &QShortcut::activated, this, &MainWindow::showHomePage);
+    connect(new QShortcut(QKeySequence(Qt::Key_2), this), &QShortcut::activated, this, &MainWindow::showAAPage);
+    connect(new QShortcut(QKeySequence(Qt::Key_3), this), &QShortcut::activated, this, &MainWindow::showSettingsPage);
+    connect(new QShortcut(QKeySequence(Qt::Key_4), this), &QShortcut::activated, this, &MainWindow::showRacePage);
+}
+
+void MainWindow::setupSplash()
+{
+    // Splash: holds ~800ms of real init (config/CanBridge). Interruptible
+    // by AA-connect at any moment → jump to final then auto-switch.
+    if(!qEnvironmentVariableIsSet("OPENAUTO_NO_SPLASH"))
+    {
+        splashActive_ = true;
+        HuEvents::setSplashActive(true);
+        // Quadrants start invisible, will fade in staggered during shrink.
+        for(auto* eff : quadrantEffects_)
+        {
+            eff->setOpacity(0.0);
+        }
+        if(centerLogo_ != nullptr)
+        {
+            auto* eff = new QGraphicsOpacityEffect(centerLogo_);
+            eff->setOpacity(0.0);
+            centerLogo_->setGraphicsEffect(eff);
+            // Will be faded with first quadrant.
+        }
+        splash_->setGeometry(this->rect());
+        splash_->show();
+        splash_->raise();
+        QTimer::singleShot(80, splash_, [this]() { splash_->start(); });
+    }
+    else
+    {
+        // No splash dev mode: quadrants already visible.
+        for(auto* eff : quadrantEffects_)
+        {
+            eff->setOpacity(1.0);
+        }
+    }
 }
 
 }
