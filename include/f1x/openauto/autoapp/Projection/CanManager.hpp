@@ -131,6 +131,20 @@ public:
     // Check if CAN is running.
     bool isRunning() const;
 
+    // Current CAN state (for UI display).
+    struct CanState
+    {
+        bool ignitionKnown = false;
+        bool ignitionOn = false;
+        bool nightKnown = false;
+        bool nightOn = false;
+        double speed = 0.0;
+        double rpm = 0.0;
+        bool tempKnown = false;
+        int tempC = 0;
+    };
+    CanState getState() const;
+
     // Static utilities for CAN configuration (always available, even without USE_CAN).
     static std::string interfaceFromEnv();
     static std::string mapPathFromEnv();

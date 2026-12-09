@@ -21,6 +21,7 @@
 #include <memory>
 #include <QWidget>
 #include <QStackedWidget>
+#include <QTimer>
 #include <f1x/openauto/autoapp/Configuration/IConfiguration.hpp>
 
 class QPushButton;
@@ -31,6 +32,9 @@ class QHBoxLayout;
 class QGridLayout;
 class QSlider;
 class QSvgRenderer;
+class QTimer;
+
+#include <f1x/openauto/autoapp/Projection/CanManager.hpp>
 
 namespace f1x
 {
@@ -66,7 +70,9 @@ class SettingsPage : public QWidget
 {
     Q_OBJECT
 public:
-    explicit SettingsPage(SettingsWindow* settingsBridge, QWidget* parent = nullptr);
+    explicit SettingsPage(SettingsWindow* settingsBridge,
+                       projection::CanManager::Pointer canManager = nullptr,
+                       QWidget* parent = nullptr);
     ~SettingsPage() override;
 
     // Called when the page becomes visible (refresh from config)
@@ -131,6 +137,8 @@ private:
     QWidget* createSliderRow(const QString& label, int value, int min, int max, const char* property);
     QWidget* createChipsGridRow(const QString& label, const QMap<QString, bool>& chips, const char* property);
     QWidget* createInfoRow(const QString& label, const QString& value);
+    QLabel* createValueLabel(QWidget* parent, const QString& initialValue);
+    QWidget* createInfoRowWithValueLabel(const QString& label, QLabel* valLabel);
 
     // Configuration application
     void applySegmentedProperty(const char* property, int index);
@@ -185,6 +193,21 @@ private:
         {"Véhicule (CAN)", "vcan0 · non connecté", "car", ""},
         {"Système", "v0.9.0 · build", "settings", ""}
     };
+
+    // CAN data labels for live updates (Vehicle CAN detail)
+    QLabel* canStatusLabel_ = nullptr;
+    QLabel* canLastFrameLabel_ = nullptr;
+    QLabel* canTempLabel_ = nullptr;
+    QLabel* canNightLabel_ = nullptr;
+    QLabel* canIgnitionLabel_ = nullptr;
+    QLabel* canSpeedLabel_ = nullptr;
+    QLabel* canRpmLabel_ = nullptr;
+
+    // CAN manager and update timer
+    projection::CanManager::Pointer canManager_;
+    QTimer* canUpdateTimer_ = nullptr;
+
+    void updateCANLabels();
 };
 
 }

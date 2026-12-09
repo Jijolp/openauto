@@ -145,6 +145,20 @@ public:
     // declared discovery keycodes so the phone binds them.
     static ButtonCodes requiredButtonCodes(const std::string& mapPath);
 
+    // Current CAN state (for UI display)
+    struct CanState
+    {
+        bool ignitionKnown = false;
+        bool ignitionOn = false;
+        bool nightKnown = false;
+        bool nightOn = false;
+        double speed = 0.0;
+        double rpm = 0.0;
+        bool tempKnown = false;
+        int tempC = 0;
+    };
+    CanState getState() const;
+
 private:
     void run();
     bool openSocket();

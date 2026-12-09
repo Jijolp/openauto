@@ -120,12 +120,21 @@ int main(int argc, char* argv[])
     auto configuration = std::make_shared<autoapp::configuration::Configuration>();
     autoapp::ui::SettingsWindow settingsWindow(configuration);
 
+    // MISSION 1: Create CanManager at app level (shared with App and ServiceFactory)
+    // Must be created before MainWindow so it can be passed to the constructor.
+    auto canManager = std::make_shared<autoapp::projection::CanManager>(ioService);
+    // Race Mode v1 fix: the bridge thread must actually RUN — start it at
+    // launch (UI stubs flow always, buttons stay session-gated inside).
+    // Stopped at shutdown by App::stop(). Without this, no CAN frame
+    // (cansend / sim.py) was ever read.
+    canManager->start();
+
     // UI-2a single window: status overlay + [Home|AA|Settings|Race|Car]
     // stack inside MainWindow (theme loaded there, incl. night variant).
     // No separate top-level windows anymore (video embeds into the AA page).
     // Item3: the real SettingsWindow is embedded in the settings stack page
     // (reparented by MainWindow), so the page shows the actual config.
-    autoapp::ui::MainWindow mainWindow(&settingsWindow);
+    autoapp::ui::MainWindow mainWindow(&settingsWindow, canManager);
     // Head-unit target: frameless fullscreen. OPENAUTO_WINDOWED=1 keeps a
     // fixed window for development on PC (see UiConstants).
     const bool windowed = qEnvironmentVariableIsSet("OPENAUTO_WINDOWED");
@@ -172,14 +181,6 @@ int main(int argc, char* argv[])
     {
         mainWindow.showFullScreen();
     }
-
-    // MISSION 1: Create CanManager at app level (shared with App and ServiceFactory)
-    auto canManager = std::make_shared<autoapp::projection::CanManager>(ioService);
-    // Race Mode v1 fix: the bridge thread must actually RUN — start it at
-    // launch (UI stubs flow always, buttons stay session-gated inside).
-    // Stopped at shutdown by App::stop(). Without this, no CAN frame
-    // (cansend / sim.py) was ever read.
-    canManager->start();
 
     aasdk::usb::USBWrapper usbWrapper(usbContext);
     aasdk::usb::AccessoryModeQueryFactory queryFactory(usbWrapper, ioService);

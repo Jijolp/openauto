@@ -144,6 +144,27 @@ bool CanManager::isRunning() const
 #endif
 }
 
+CanManager::CanState CanManager::getState() const
+{
+#ifdef USE_CAN
+    if (canBridge_)
+    {
+        auto bridgeState = canBridge_->getState();
+        CanState state;
+        state.ignitionKnown = bridgeState.ignitionKnown;
+        state.ignitionOn = bridgeState.ignitionOn;
+        state.nightKnown = bridgeState.nightKnown;
+        state.nightOn = bridgeState.nightOn;
+        state.speed = bridgeState.speed;
+        state.rpm = bridgeState.rpm;
+        state.tempKnown = bridgeState.tempKnown;
+        state.tempC = bridgeState.tempC;
+        return state;
+    }
+#endif
+    return CanState{};
+}
+
 void CanManager::onCanButtonEvent(const ButtonEvent& event)
 {
     // Forward to registered handlers ONLY when session is active

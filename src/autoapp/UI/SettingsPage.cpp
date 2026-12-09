@@ -106,16 +106,30 @@ private:
 // SettingsPage implementation
 // ============================================================================
 
-SettingsPage::SettingsPage(SettingsWindow* settingsBridge, QWidget* parent)
+SettingsPage::SettingsPage(SettingsWindow* settingsBridge,
+                           projection::CanManager::Pointer canManager,
+                           QWidget* parent)
     : QWidget(parent)
     , settingsBridge_(settingsBridge)
     , config_(settingsBridge ? settingsBridge->configuration() : nullptr)
+    , canManager_(std::move(canManager))
 {
     setupUI();
     buildCategoriesView();
     buildDetailViews();
     buildActionBar();
     showCategoriesView();
+
+    // Timer for live CAN data updates (every 1 second)
+    if (canManager_)
+    {
+        canUpdateTimer_ = new QTimer(this);
+        canUpdateTimer_->setInterval(1000);
+        connect(canUpdateTimer_, &QTimer::timeout, this, &SettingsPage::updateCANLabels);
+        canUpdateTimer_->start();
+        // Initial update
+        updateCANLabels();
+    }
 }
 
 SettingsPage::~SettingsPage() = default;
@@ -554,16 +568,31 @@ void SettingsPage::buildVehicleCANDetail(SettingsDetailView* view)
 {
     // Info rows (read-only for now)
     view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Interface CAN"), QStringLiteral("vcan0")));
-    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("État"), QStringLiteral("Non connecté")));
+
+    // État CAN - will be updated live
+    canStatusLabel_ = createValueLabel(view, QStringLiteral("Non connecté"));
+    view->contentLayout()->addWidget(createInfoRowWithValueLabel(QStringLiteral("État"), canStatusLabel_));
+
     view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Fichier mapping"), QStringLiteral("car/can_map.json")));
 
-    // TODO: Add live CAN data when CanManager exposes it
-    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Dernière trame"), QStringLiteral("—")));
-    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Température"), QStringLiteral("—°C")));
-    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Mode nuit"), QStringLiteral("—")));
-    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Contact"), QStringLiteral("—")));
-    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Vitesse"), QStringLiteral("— km/h")));
-    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("RPM"), QStringLiteral("— tr/min")));
+    // Live CAN data labels
+    canLastFrameLabel_ = createValueLabel(view, QStringLiteral("—"));
+    view->contentLayout()->addWidget(createInfoRowWithValueLabel(QStringLiteral("Dernière trame"), canLastFrameLabel_));
+
+    canTempLabel_ = createValueLabel(view, QStringLiteral("—°C"));
+    view->contentLayout()->addWidget(createInfoRowWithValueLabel(QStringLiteral("Température"), canTempLabel_));
+
+    canNightLabel_ = createValueLabel(view, QStringLiteral("—"));
+    view->contentLayout()->addWidget(createInfoRowWithValueLabel(QStringLiteral("Mode nuit"), canNightLabel_));
+
+    canIgnitionLabel_ = createValueLabel(view, QStringLiteral("—"));
+    view->contentLayout()->addWidget(createInfoRowWithValueLabel(QStringLiteral("Contact"), canIgnitionLabel_));
+
+    canSpeedLabel_ = createValueLabel(view, QStringLiteral("— km/h"));
+    view->contentLayout()->addWidget(createInfoRowWithValueLabel(QStringLiteral("Vitesse"), canSpeedLabel_));
+
+    canRpmLabel_ = createValueLabel(view, QStringLiteral("— tr/min"));
+    view->contentLayout()->addWidget(createInfoRowWithValueLabel(QStringLiteral("RPM"), canRpmLabel_));
 }
 
 void SettingsPage::buildSystemDetail(SettingsDetailView* view)
@@ -831,6 +860,38 @@ QWidget* SettingsPage::createChipsGridRow(const QString& label, const QMap<QStri
     }
 
     layout->addWidget(gridWidget);
+    return row;
+}
+
+// Helper: create a value label for live updates (aligned right)
+QLabel* SettingsPage::createValueLabel(QWidget* parent, const QString& initialValue)
+{
+    QLabel* valLabel = new QLabel(initialValue, parent);
+    valLabel->setObjectName(QStringLiteral("settingsRowValue"));
+    valLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    return valLabel;
+}
+
+// Helper: create an info row with a pre-created value label
+QWidget* SettingsPage::createInfoRowWithValueLabel(const QString& label, QLabel* valLabel)
+{
+    auto* row = new QWidget();
+    row->setObjectName(QStringLiteral("settingsRow"));
+
+    auto* layout = new QHBoxLayout(row);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(12);
+
+    QLabel* lbl = new QLabel(label, row);
+    lbl->setObjectName(QStringLiteral("settingsRowLabel"));
+    lbl->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    lbl->setMinimumWidth(180);
+    layout->addWidget(lbl);
+
+    layout->addStretch();
+
+    layout->addWidget(valLabel);
+
     return row;
 }
 
@@ -1129,13 +1190,91 @@ QString SettingsPage::buildCategorySubtitle(Category cat)
         }
 
         case CAT_VEHICLE_CAN:
+        {
+            if (canManager_)
+            {
+                auto state = canManager_->getState();
+                if (state.ignitionKnown || state.nightKnown || state.tempKnown)
+                {
+                    return QStringLiteral("vcan0 · connecté");
+                }
+            }
             return QStringLiteral("vcan0 · non connecté");
+        }
 
         case CAT_SYSTEM:
         default:
             return QStringLiteral("v%1 · build %2").arg(QString::fromLatin1(UiConstants::APP_VERSION), QString::fromLatin1(__DATE__));
     }
     return QString();
+}
+
+void SettingsPage::updateCANLabels()
+{
+    if (!canManager_)
+        return;
+
+    auto state = canManager_->getState();
+
+    // État connection
+    if (canStatusLabel_)
+    {
+        canStatusLabel_->setText(state.ignitionKnown || state.nightKnown || state.tempKnown
+            ? QStringLiteral("Connecté") : QStringLiteral("Non connecté"));
+    }
+
+    // Dernière trame - show last updated data type
+    if (canLastFrameLabel_)
+    {
+        QString lastFrame;
+        if (state.ignitionKnown) lastFrame = QStringLiteral("Contact");
+        else if (state.nightKnown) lastFrame = QStringLiteral("Nuit");
+        else if (state.tempKnown) lastFrame = QStringLiteral("Température");
+        else if (state.speed > 0) lastFrame = QStringLiteral("Vitesse");
+        else if (state.rpm > 0) lastFrame = QStringLiteral("RPM");
+        else lastFrame = QStringLiteral("—");
+        canLastFrameLabel_->setText(lastFrame);
+    }
+
+    // Température
+    if (canTempLabel_)
+    {
+        canTempLabel_->setText(state.tempKnown
+            ? QStringLiteral("%1°C").arg(state.tempC)
+            : QStringLiteral("—°C"));
+    }
+
+    // Mode nuit
+    if (canNightLabel_)
+    {
+        canNightLabel_->setText(state.nightKnown
+            ? (state.nightOn ? QStringLiteral("Actif") : QStringLiteral("Inactif"))
+            : QStringLiteral("—"));
+    }
+
+    // Contact
+    if (canIgnitionLabel_)
+    {
+        canIgnitionLabel_->setText(state.ignitionKnown
+            ? (state.ignitionOn ? QStringLiteral("ON") : QStringLiteral("OFF"))
+            : QStringLiteral("—"));
+    }
+
+    // Vitesse
+    if (canSpeedLabel_)
+    {
+        canSpeedLabel_->setText(state.speed > 0
+            ? QStringLiteral("%1 km/h").arg(state.speed, 0, 'f', 1)
+            : QStringLiteral("— km/h"));
+    }
+
+    // RPM
+    if (canRpmLabel_)
+    {
+        canRpmLabel_->setText(state.rpm > 0
+            ? QStringLiteral("%1 tr/min").arg(static_cast<int>(state.rpm))
+            : QStringLiteral("— tr/min"));
+    }
 }
 
 }

@@ -189,6 +189,21 @@ bool CanBridge::isRunning() const
     return running_;
 }
 
+CanBridge::CanState CanBridge::getState() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    CanState state;
+    state.ignitionKnown = ignitionKnown_;
+    state.ignitionOn = ignitionOn_;
+    state.nightKnown = nightKnown_;
+    state.nightOn = nightOn_;
+    state.speed = lastSpeed_;
+    state.rpm = lastRpm_;
+    state.tempKnown = tempKnown_;
+    state.tempC = lastTemp_;
+    return state;
+}
+
 void CanBridge::addEventHandler(IInputDeviceEventHandlerPtr eventHandler)
 {
     std::lock_guard<std::mutex> lock(mutex_);

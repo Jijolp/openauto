@@ -91,7 +91,9 @@ QPushButton* makeQuadrant(const QString& text, const QString& objName, bool enab
 
 }
 
-MainWindow::MainWindow(QWidget* embeddedSettings, QWidget *parent)
+MainWindow::MainWindow(QWidget* embeddedSettings,
+                       projection::CanManager::Pointer canManager,
+                       QWidget *parent)
     : QMainWindow(parent)
     , statusBar_(new StatusBar(this))
     , stack_(new QStackedWidget(this))
@@ -129,6 +131,7 @@ MainWindow::MainWindow(QWidget* embeddedSettings, QWidget *parent)
     , raceQuadOrigPos_()
     , raceAnims_()
     , embeddedSettings_(embeddedSettings)
+    , canManager_(std::move(canManager))
     , nightButton_(nullptr)
     , night_(false)
     , splashActive_(false)
@@ -1145,7 +1148,9 @@ QWidget* MainWindow::buildSettingsPage()
 {
     // Phase 2: new SettingsPage replaces the old embedded SettingsWindow.ui
     // SettingsPage takes the embeddedSettings_ (SettingsWindow) as bridge to IConfiguration
-    settingsPageWidget_ = new SettingsPage(qobject_cast<SettingsWindow*>(embeddedSettings_), this);
+    // and canManager_ for live CAN data in Vehicle CAN detail.
+    settingsPageWidget_ = new SettingsPage(qobject_cast<SettingsWindow*>(embeddedSettings_),
+                                           canManager_, this);
     settingsPageWidget_->setObjectName(QStringLiteral("settingsPage"));
     settingsPageWidget_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 

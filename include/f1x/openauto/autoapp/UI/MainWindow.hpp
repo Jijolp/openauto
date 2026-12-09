@@ -25,6 +25,8 @@ class QPushButton;
 class QStackedWidget;
 class QGraphicsOpacityEffect;
 
+#include <f1x/openauto/autoapp/Projection/CanManager.hpp>
+
 namespace f1x
 {
 namespace openauto
@@ -54,7 +56,10 @@ public:
     // embeddedSettings: the existing OpenAuto SettingsWindow, reparented
     // into the settings stack page (P2 — real config, never a dead-end).
     // Null keeps the legacy placeholder (unit contexts).
-    explicit MainWindow(QWidget* embeddedSettings = nullptr, QWidget *parent = nullptr);
+    // canManager: for live CAN data in SettingsPage (P2 — Vehicle CAN detail).
+    explicit MainWindow(QWidget* embeddedSettings = nullptr,
+                        projection::CanManager::Pointer canManager = nullptr,
+                        QWidget *parent = nullptr);
     ~MainWindow() override;
 
     void showHomePage();
@@ -179,6 +184,9 @@ private:
 
     // New Settings UI (Phase 2)
     SettingsPage* settingsPageWidget_ = nullptr;
+
+    // CAN manager for live data in SettingsPage
+    f1x::openauto::autoapp::projection::CanManager::Pointer canManager_;
 
     // Misc
     QPushButton* nightButton_;
