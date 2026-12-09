@@ -1,15 +1,15 @@
 /*
-*  This file is part of openauto project.
-*  Copyright (C) 2018 f1x.studio (Michal Szwaj)
-*
-*  openauto is free software: you can redistribute it and/or modify
-*  it under the terms of the GNU General Public License as published by
-*  the Free Software Foundation; either version 3 of the License, or
-*  (at your option) any later version.
-*
-*  You should have received a copy of the GNU General Public License
-*  along with openauto. If not, see <http://www.gnu.org/licenses/>.
-*/
+ *  This file is part of openauto project.
+ *  Copyright (C) 2018 f1x.studio (Michal Szwaj)
+ *
+ *  openauto is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation; either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with openauto. If not, see <http://www.gnu.org/licenses/>.
+ */
 
 #pragma once
 
@@ -42,6 +42,8 @@ class NavPanel;
 class GaugePanel;
 class GForcePanel;
 class GSim;
+class SettingsPage;
+class SettingsWindow;
 
 // UI-2b: Nothing/Mercedes design — splash + home quadrants around
 // central logo + AA bandeau button + screen-off + auto-switch.
@@ -174,6 +176,9 @@ private:
 
     // P2: existing OpenAuto config embedded in the settings page.
     QWidget* embeddedSettings_;
+
+    // New Settings UI (Phase 2)
+    SettingsPage* settingsPageWidget_ = nullptr;
 
     // Misc
     QPushButton* nightButton_;

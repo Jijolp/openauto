@@ -1,0 +1,1174 @@
+/*
+ *  This file is part of openauto project.
+ *  Copyright (C) 2018 f1x.studio (Michal Szwaj)
+ *
+ *  openauto is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation; either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  openauto is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with openauto. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <QPushButton>
+#include <QLabel>
+#include <QScrollArea>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QGridLayout>
+#include <QSlider>
+#include <QSvgRenderer>
+#include <QPainter>
+#include <QFile>
+#include <QCoreApplication>
+#include <QStyleOption>
+#include <QDebug>
+
+#include <f1x/openauto/autoapp/UI/SettingsPage.hpp>
+#include <f1x/openauto/autoapp/UI/SettingsWindow.hpp>
+#include <f1x/openauto/autoapp/UI/UiConstants.hpp>
+#include <f1x/openauto/autoapp/Configuration/IConfiguration.hpp>
+#include <f1x/openauto/autoapp/Configuration/Configuration.hpp>
+#include <f1x/openauto/Common/Log.hpp>
+
+using namespace f1x::openauto::autoapp::configuration;
+
+namespace f1x
+{
+namespace openauto
+{
+namespace autoapp
+{
+namespace ui
+{
+
+// ============================================================================
+// SettingsDetailView — scrollable detail list for one category
+// ============================================================================
+
+class SettingsDetailView : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit SettingsDetailView(QWidget* parent = nullptr)
+        : QWidget(parent)
+        , scrollArea_(new QScrollArea(this))
+        , contentWidget_(new QWidget())
+        , contentLayout_(new QVBoxLayout(contentWidget_))
+        , backButton_(nullptr)
+    {
+        setupUI();
+    }
+
+    void setBackButton(QPushButton* btn) { backButton_ = btn; }
+    QVBoxLayout* contentLayout() { return contentLayout_; }
+    void clear() { while(contentLayout_->count()) { auto item = contentLayout_->takeAt(0); if(item->widget()) item->widget()->deleteLater(); delete item; } }
+
+signals:
+    void backRequested();
+
+private:
+    void setupUI()
+    {
+        auto* layout = new QVBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+        layout->setSpacing(0);
+
+        scrollArea_->setWidgetResizable(true);
+        scrollArea_->setFrameShape(QFrame::NoFrame);
+        scrollArea_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scrollArea_->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+        scrollArea_->setWidget(contentWidget_);
+
+        contentLayout_->setContentsMargins(UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN);
+        contentLayout_->setSpacing(8);
+        contentLayout_->addStretch();
+
+        layout->addWidget(scrollArea_, 1);
+    }
+
+    QScrollArea* scrollArea_;
+    QWidget* contentWidget_;
+    QVBoxLayout* contentLayout_;
+    QPushButton* backButton_;
+};
+
+// ============================================================================
+// SettingsPage implementation
+// ============================================================================
+
+SettingsPage::SettingsPage(SettingsWindow* settingsBridge, QWidget* parent)
+    : QWidget(parent)
+    , settingsBridge_(settingsBridge)
+    , config_(settingsBridge ? settingsBridge->configuration() : nullptr)
+{
+    setupUI();
+    buildCategoriesView();
+    buildDetailViews();
+    buildActionBar();
+    showCategoriesView();
+}
+
+SettingsPage::~SettingsPage() = default;
+
+void SettingsPage::setupUI()
+{
+    mainLayout_ = new QVBoxLayout(this);
+    mainLayout_->setContentsMargins(0, 0, 0, 0);
+    mainLayout_->setSpacing(0);
+
+    // View stack: categories (0) / detail (1)
+    viewStack_ = new QStackedWidget(this);
+    mainLayout_->addWidget(viewStack_, 1);
+
+    // Action bar at bottom
+    actionBar_ = new QWidget(this);
+    actionBar_->setObjectName(QStringLiteral("settingsActionBar"));
+    actionBarLayout_ = new QHBoxLayout(actionBar_);
+    actionBarLayout_->setContentsMargins(UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN);
+    actionBarLayout_->setSpacing(12);
+
+    // Back button (visible in detail view)
+    backButton_ = new QPushButton(actionBar_);
+    backButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
+    backButton_->setIcon(QIcon::fromTheme(QStringLiteral("go-previous")));
+    backButton_->setIconSize(QSize(24, 24));
+    backButton_->setFixedSize(UiConstants::SETTINGS_BACK_BUTTON_SIZE, UiConstants::SETTINGS_BACK_BUTTON_SIZE);
+    backButton_->setToolTip(QStringLiteral("Retour"));
+    connect(backButton_, &QPushButton::clicked, this, &SettingsPage::onDetailBack);
+
+    // Cancel button
+    cancelButton_ = new QPushButton(QStringLiteral("Annuler"), actionBar_);
+    cancelButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
+    cancelButton_->setMinimumHeight(UiConstants::STATUS_BAR_HEIGHT + 8);
+    cancelButton_->setMinimumWidth(100);
+    connect(cancelButton_, &QPushButton::clicked, this, &SettingsPage::onCancel);
+
+    // Dirty indicator
+    dirtyIndicator_ = new QLabel(actionBar_);
+    dirtyIndicator_->setObjectName(QStringLiteral("dirtyIndicator"));
+    dirtyIndicator_->setText(QStringLiteral("●"));
+    dirtyIndicator_->setVisible(false);
+    dirtyIndicator_->setAlignment(Qt::AlignCenter);
+
+    // Spacer
+    actionBarLayout_->addWidget(backButton_);
+    actionBarLayout_->addWidget(cancelButton_);
+    actionBarLayout_->addStretch();
+    actionBarLayout_->addWidget(dirtyIndicator_);
+    actionBarLayout_->addStretch();
+
+    // Save button
+    saveButton_ = new QPushButton(QStringLiteral("Enregistrer"), actionBar_);
+    saveButton_->setObjectName(QStringLiteral("actionButtonPrimary"));
+    saveButton_->setMinimumHeight(UiConstants::STATUS_BAR_HEIGHT + 8);
+    saveButton_->setMinimumWidth(120);
+    connect(saveButton_, &QPushButton::clicked, this, &SettingsPage::onSave);
+
+    actionBarLayout_->addWidget(saveButton_);
+
+    mainLayout_->addWidget(actionBar_);
+}
+
+void SettingsPage::buildCategoriesView()
+{
+    categoriesView_ = new QWidget();
+    categoriesView_->setObjectName(QStringLiteral("settingsPage"));
+
+    auto* layout = new QVBoxLayout(categoriesView_);
+    layout->setContentsMargins(UiConstants::HOME_OUTER_MARGIN,
+                               UiConstants::STATUS_BAR_HEIGHT + UiConstants::HOME_OUTER_MARGIN,
+                               UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN);
+    layout->setSpacing(8);
+
+    // Version label
+    auto* version = new QLabel(QStringLiteral("Version logicielle : v%1 (build %2)")
+        .arg(QString::fromLatin1(UiConstants::APP_VERSION), QString::fromLatin1(__DATE__)), categoriesView_);
+    version->setObjectName(QStringLiteral("versionLabel"));
+    version->setProperty("class", "pageSubtitle");
+    layout->addWidget(version);
+
+    // Grid container
+    QWidget* gridContainer = new QWidget(categoriesView_);
+    categoriesGrid_ = new QGridLayout(gridContainer);
+    categoriesGrid_->setSpacing(UiConstants::HOME_GRID_SPACING);
+    categoriesGrid_->setContentsMargins(0, 0, 0, 0);
+
+    // Load icons
+    const QString iconBasePath = QCoreApplication::applicationDirPath() + QStringLiteral("/../assets/icons/");
+
+    for(int i = 0; i < CAT_COUNT; ++i)
+    {
+        const auto& info = CATEGORIES[i];
+        auto* tile = new QPushButton(gridContainer);
+        tile->setObjectName(QStringLiteral("settingsTile"));
+        tile->setProperty("categoryIndex", i);
+        tile->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        tile->setMinimumHeight(150);
+        tile->setCursor(Qt::PointingHandCursor);
+
+        // Tile layout: icon + title + subtitle + chevron
+        auto* tileLayout = new QVBoxLayout(tile);
+        tileLayout->setContentsMargins(20, 20, 20, 20);
+        tileLayout->setSpacing(8);
+        tileLayout->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+
+        // Icon
+        QLabel* iconLabel = new QLabel(tile);
+        iconLabel->setObjectName(QStringLiteral("settingsTileIcon"));
+        iconLabel->setFixedSize(32, 32);
+        iconLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+
+        QString iconPath = iconBasePath + info.iconName + QStringLiteral(".svg");
+        if(QFile::exists(iconPath))
+        {
+            QSvgRenderer renderer(iconPath);
+            QPixmap pixmap(32, 32);
+            pixmap.fill(Qt::transparent);
+            QPainter painter(&pixmap);
+            renderer.render(&painter, QRectF(0, 0, 32, 32));
+            iconLabel->setPixmap(pixmap);
+        }
+
+        // Title
+        QLabel* titleLabel = new QLabel(info.title, tile);
+        titleLabel->setObjectName(QStringLiteral("settingsTileTitle"));
+        titleLabel->setWordWrap(true);
+
+        // Subtitle (current state)
+        QLabel* subtitleLabel = new QLabel(info.subtitle, tile);
+        subtitleLabel->setObjectName(QStringLiteral("settingsTileSubtitle"));
+        subtitleLabel->setWordWrap(true);
+        subtitleLabel->setProperty("dynamic", true); // Will be updated on refresh
+
+        tileLayout->addWidget(iconLabel);
+        tileLayout->addWidget(titleLabel);
+        tileLayout->addWidget(subtitleLabel);
+        tileLayout->addStretch();
+
+        connect(tile, &QPushButton::clicked, this, [this, i]() { onCategorySelected(i); });
+
+        categoryTiles_.append(tile);
+        categoriesGrid_->addWidget(tile, i / 2, i % 2);
+    }
+
+    // 2 columns, stretch equally
+    categoriesGrid_->setColumnStretch(0, 1);
+    categoriesGrid_->setColumnStretch(1, 1);
+    categoriesGrid_->setRowStretch(0, 1);
+    categoriesGrid_->setRowStretch(1, 1);
+    categoriesGrid_->setRowStretch(2, 1);
+
+    layout->addWidget(gridContainer, 1);
+
+    viewStack_->addWidget(categoriesView_);
+}
+
+void SettingsPage::buildDetailViews()
+{
+    detailStack_ = new QStackedWidget();
+
+    for(int i = 0; i < CAT_COUNT; ++i)
+    {
+        auto* detailView = new SettingsDetailView();
+        detailView->setBackButton(backButton_); // Not used directly, but kept for reference
+        connect(backButton_, &QPushButton::clicked, this, &SettingsPage::onDetailBack);
+
+        detailViews_.append(detailView);
+        detailStack_->addWidget(detailView);
+    }
+
+    viewStack_->addWidget(detailStack_);
+}
+
+void SettingsPage::buildActionBar()
+{
+    // Already built in setupUI()
+}
+
+void SettingsPage::showCategoriesView()
+{
+    currentView_ = VIEW_CATEGORIES;
+    viewStack_->setCurrentIndex(VIEW_CATEGORIES);
+    detailStack_->setCurrentIndex(0);
+    currentCategory_ = -1;
+    updateActionBarForView(VIEW_CATEGORIES);
+}
+
+void SettingsPage::showDetailView(int categoryIndex)
+{
+    if(categoryIndex < 0 || categoryIndex >= CAT_COUNT) return;
+
+    currentView_ = VIEW_DETAIL;
+    currentCategory_ = categoryIndex;
+    detailStack_->setCurrentIndex(categoryIndex);
+    viewStack_->setCurrentIndex(VIEW_DETAIL);
+    loadCategoryIntoDetail(categoryIndex);
+    updateActionBarForView(VIEW_DETAIL);
+}
+
+void SettingsPage::updateActionBarForView(ViewMode mode)
+{
+    bool isDetail = (mode == VIEW_DETAIL);
+    backButton_->setVisible(isDetail);
+    cancelButton_->setVisible(true);
+    saveButton_->setVisible(true);
+    dirtyIndicator_->setVisible(isDirty_);
+
+    if(isDetail)
+    {
+        backButton_->setToolTip(QStringLiteral("Retour aux catégories"));
+        cancelButton_->setText(QStringLiteral("Annuler"));
+        saveButton_->setText(QStringLiteral("Enregistrer"));
+    }
+    else
+    {
+        cancelButton_->setText(QStringLiteral("Annuler"));
+        saveButton_->setText(QStringLiteral("Enregistrer"));
+    }
+}
+
+void SettingsPage::markDirty(bool dirty)
+{
+    isDirty_ = dirty;
+    dirtyIndicator_->setVisible(dirty);
+}
+
+void SettingsPage::loadCategoryIntoDetail(int categoryIndex)
+{
+    if(categoryIndex < 0 || categoryIndex >= CAT_COUNT) return;
+
+    auto* detailView = detailViews_[categoryIndex];
+    detailView->clear();
+
+    const auto& info = CATEGORIES[categoryIndex];
+    Category cat = static_cast<Category>(categoryIndex);
+
+    // Category title row
+    auto* titleRow = new QWidget();
+    auto* titleLayout = new QHBoxLayout(titleRow);
+    titleLayout->setContentsMargins(0, 0, 0, 0);
+    titleLayout->setSpacing(12);
+
+    // Back chevron + title
+    QLabel* iconLabel = new QLabel(titleRow);
+    iconLabel->setFixedSize(32, 32);
+    QString iconPath = QCoreApplication::applicationDirPath() + QStringLiteral("/../assets/icons/") + info.iconName + QStringLiteral(".svg");
+    if(QFile::exists(iconPath))
+    {
+        QSvgRenderer renderer(iconPath);
+        QPixmap pixmap(32, 32);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        renderer.render(&painter, QRectF(0, 0, 32, 32));
+        iconLabel->setPixmap(pixmap);
+    }
+
+    QLabel* titleLabel = new QLabel(info.title, titleRow);
+    titleLabel->setObjectName(QStringLiteral("settingsDetailTitle"));
+    titleLabel->setStyleSheet(QStringLiteral("font-size: 24px; font-weight: 600; color: #F5F5F5;"));
+
+    titleLayout->addWidget(iconLabel);
+    titleLayout->addWidget(titleLabel);
+    titleLayout->addStretch();
+
+    detailView->contentLayout()->insertWidget(0, titleRow);
+
+    // Build rows based on category
+    switch(cat)
+    {
+        case CAT_GENERAL:
+            buildGeneralDetail(detailView);
+            break;
+        case CAT_VIDEO_DISPLAY:
+            buildVideoDisplayDetail(detailView);
+            break;
+        case CAT_AUDIO:
+            buildAudioDetail(detailView);
+            break;
+        case CAT_INPUTS_BUTTONS:
+            buildInputsButtonsDetail(detailView);
+            break;
+        case CAT_VEHICLE_CAN:
+            buildVehicleCANDetail(detailView);
+            break;
+        case CAT_SYSTEM:
+            buildSystemDetail(detailView);
+            break;
+    }
+
+    detailView->contentLayout()->addStretch();
+}
+
+// ============================================================================
+// Detail builders per category
+// ============================================================================
+
+void SettingsPage::buildGeneralDetail(SettingsDetailView* view)
+{
+    if(!config_) return;
+
+    // Sens de circulation
+    QStringList trafficOptions = {QStringLiteral("Conduite à gauche"), QStringLiteral("Conduite à droite")};
+    int trafficIndex = (config_->getHandednessOfTrafficType() == configuration::HandednessOfTrafficType::LEFT_HAND_DRIVE) ? 0 : 1;
+    auto* row = createSegmentedRow(QStringLiteral("Sens de circulation"), trafficOptions, trafficIndex, "handedness");
+    connect(row, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(row);
+
+    // Horloge
+    auto* clockRow = createSwitchRow(QStringLiteral("Afficher l'horloge"), config_->showClock(), "showClock");
+    connect(clockRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(clockRow);
+}
+
+void SettingsPage::buildVideoDisplayDetail(SettingsDetailView* view)
+{
+    if(!config_) return;
+
+    // Résolution
+    QStringList resOptions = {QStringLiteral("480p"), QStringLiteral("720p"), QStringLiteral("1080p")};
+    int resIndex = static_cast<int>(config_->getVideoResolution());
+    auto* resRow = createSegmentedRow(QStringLiteral("Résolution vidéo"), resOptions, resIndex, "videoResolution");
+    connect(resRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(resRow);
+
+    // FPS
+    QStringList fpsOptions = {QStringLiteral("60 i/s"), QStringLiteral("30 i/s")};
+    int fpsIndex = (config_->getVideoFPS() == aasdk::proto::enums::VideoFPS::_60) ? 0 : 1;
+    auto* fpsRow = createSegmentedRow(QStringLiteral("Images par seconde"), fpsOptions, fpsIndex, "videoFPS");
+    connect(fpsRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(fpsRow);
+
+    // DPI
+    auto* dpiRow = createSliderRow(QStringLiteral("DPI écran"), config_->getScreenDPI(), 80, 400, "screenDPI");
+    connect(dpiRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(dpiRow);
+
+    // Advanced (collapsed) - Marge vidéo, OMX layer
+    // For now, show them but visually distinct
+    auto* marginWRow = createStepperRow(QStringLiteral("Marge vidéo largeur"), config_->getVideoMargins().width(), 0, 200, "videoMarginWidth");
+    connect(marginWRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(marginWRow);
+
+    auto* marginHRow = createStepperRow(QStringLiteral("Marge vidéo hauteur"), config_->getVideoMargins().height(), 0, 200, "videoMarginHeight");
+    connect(marginHRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(marginHRow);
+
+    auto* omxRow = createStepperRow(QStringLiteral("Couche OMX (RPi)"), config_->getOMXLayerIndex(), 0, 10, "omxLayer");
+    connect(omxRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(omxRow);
+}
+
+void SettingsPage::buildAudioDetail(SettingsDetailView* view)
+{
+    if(!config_) return;
+
+    // Backend audio
+    QStringList backendOptions = {QStringLiteral("RtAudio"), QStringLiteral("Qt")};
+    int backendIndex = (config_->getAudioOutputBackendType() == configuration::AudioOutputBackendType::RTAUDIO) ? 0 : 1;
+    auto* backendRow = createSegmentedRow(QStringLiteral("Backend audio"), backendOptions, backendIndex, "audioBackend");
+    connect(backendRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(backendRow);
+
+    // Canaux
+    auto* musicRow = createSwitchRow(QStringLiteral("Canal musique"), config_->musicAudioChannelEnabled(), "musicChannel");
+    connect(musicRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(musicRow);
+
+    auto* speechRow = createSwitchRow(QStringLiteral("Canal voix"), config_->speechAudioChannelEnabled(), "speechChannel");
+    connect(speechRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(speechRow);
+}
+
+void SettingsPage::buildInputsButtonsDetail(SettingsDetailView* view)
+{
+    if(!config_) return;
+
+    // Tactile
+    auto* touchRow = createSwitchRow(QStringLiteral("Écran tactile activé"), config_->getTouchscreenEnabled(), "touchscreen");
+    connect(touchRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(touchRow);
+
+    // 16 boutons - grille de chips
+    QMap<QString, bool> buttonChips;
+    const auto& buttonCodes = config_->getButtonCodes();
+    auto hasCode = [&](aasdk::proto::enums::ButtonCode::Enum code) {
+        return std::find(buttonCodes.begin(), buttonCodes.end(), code) != buttonCodes.end();
+    };
+
+    // Mapping code -> label court
+    struct ButtonMap { aasdk::proto::enums::ButtonCode::Enum code; const char* label; };
+    static const ButtonMap BUTTONS[] = {
+        {aasdk::proto::enums::ButtonCode::NEXT, "⏭"},
+        {aasdk::proto::enums::ButtonCode::PREV, "⏮"},
+        {aasdk::proto::enums::ButtonCode::TOGGLE_PLAY, "⏯"},
+        {aasdk::proto::enums::ButtonCode::PLAY, "▶"},
+        {aasdk::proto::enums::ButtonCode::PAUSE, "⏸"},
+        {aasdk::proto::enums::ButtonCode::HOME, "🏠"},
+        {aasdk::proto::enums::ButtonCode::BACK, "↩"},
+        {aasdk::proto::enums::ButtonCode::ENTER, "⏎"},
+        {aasdk::proto::enums::ButtonCode::UP, "↑"},
+        {aasdk::proto::enums::ButtonCode::DOWN, "↓"},
+        {aasdk::proto::enums::ButtonCode::LEFT, "←"},
+        {aasdk::proto::enums::ButtonCode::RIGHT, "→"},
+        {aasdk::proto::enums::ButtonCode::MICROPHONE_1, "🎤"},
+        {aasdk::proto::enums::ButtonCode::CALL_END, "📞"},
+        {aasdk::proto::enums::ButtonCode::PHONE, "☎"},
+        {aasdk::proto::enums::ButtonCode::SCROLL_WHEEL, "🔄"},
+    };
+
+    for(const auto& bm : BUTTONS)
+    {
+        buttonChips[QString(bm.label)] = hasCode(bm.code);
+    }
+
+    auto* chipsRow = createChipsGridRow(QStringLiteral("Boutons mappés"), buttonChips, "buttonCodes");
+    connect(chipsRow, &QWidget::destroyed, this, [this](){ markDirty(true); });
+    view->contentLayout()->addWidget(chipsRow);
+
+    // Select all / none buttons
+    auto* buttonRow = new QWidget();
+    auto* buttonLayout = new QHBoxLayout(buttonRow);
+    buttonLayout->setContentsMargins(0, 8, 0, 0);
+    buttonLayout->setSpacing(8);
+
+    auto* selectAllBtn = new QPushButton(QStringLiteral("Tout sélectionner"), buttonRow);
+    selectAllBtn->setObjectName(QStringLiteral("actionButtonSecondary"));
+    selectAllBtn->setMinimumHeight(40);
+    connect(selectAllBtn, &QPushButton::clicked, [this, chipsRow]() {
+        // Find all keyChips in the chipsRow and check them
+        auto chips = chipsRow->findChildren<QPushButton*>();
+        for(auto* chip : chips)
+        {
+            if(chip->objectName() == QStringLiteral("keyChip"))
+            {
+                chip->setChecked(true);
+            }
+        }
+        markDirty(true);
+    });
+
+    auto* selectNoneBtn = new QPushButton(QStringLiteral("Tout désélectionner"), buttonRow);
+    selectNoneBtn->setObjectName(QStringLiteral("actionButtonSecondary"));
+    selectNoneBtn->setMinimumHeight(40);
+    connect(selectNoneBtn, &QPushButton::clicked, [this, chipsRow]() {
+        auto chips = chipsRow->findChildren<QPushButton*>();
+        for(auto* chip : chips)
+        {
+            if(chip->objectName() == QStringLiteral("keyChip"))
+            {
+                chip->setChecked(false);
+            }
+        }
+        markDirty(true);
+    });
+
+    buttonLayout->addStretch();
+    buttonLayout->addWidget(selectAllBtn);
+    buttonLayout->addWidget(selectNoneBtn);
+    buttonLayout->addStretch();
+
+    view->contentLayout()->addWidget(buttonRow);
+}
+
+void SettingsPage::buildVehicleCANDetail(SettingsDetailView* view)
+{
+    // Info rows (read-only for now)
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Interface CAN"), QStringLiteral("vcan0")));
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("État"), QStringLiteral("Non connecté")));
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Fichier mapping"), QStringLiteral("car/can_map.json")));
+
+    // TODO: Add live CAN data when CanManager exposes it
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Dernière trame"), QStringLiteral("—")));
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Température"), QStringLiteral("—°C")));
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Mode nuit"), QStringLiteral("—")));
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Contact"), QStringLiteral("—")));
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Vitesse"), QStringLiteral("— km/h")));
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("RPM"), QStringLiteral("— tr/min")));
+}
+
+void SettingsPage::buildSystemDetail(SettingsDetailView* view)
+{
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Version"), QStringLiteral("v%1").arg(QString::fromLatin1(UiConstants::APP_VERSION))));
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Build"), QString::fromLatin1(__DATE__)));
+    view->contentLayout()->addWidget(createInfoRow(QStringLiteral("Qt"), QStringLiteral("%1").arg(QT_VERSION_STR)));
+
+    // Reset button
+    auto* resetRow = new QWidget();
+    auto* resetLayout = new QHBoxLayout(resetRow);
+    resetLayout->setContentsMargins(0, 16, 0, 0);
+
+    auto* resetBtn = new QPushButton(QStringLiteral("Réinitialiser aux valeurs par défaut"), resetRow);
+    resetBtn->setObjectName(QStringLiteral("actionButtonSecondary"));
+    resetBtn->setMinimumHeight(48);
+    resetBtn->setStyleSheet(QStringLiteral("color: #D71920; border-color: #D71920;"));
+    connect(resetBtn, &QPushButton::clicked, [this]() {
+        if(settingsBridge_)
+        {
+            QMetaObject::invokeMethod(settingsBridge_, "onResetToDefaults", Qt::QueuedConnection);
+        }
+    });
+
+    resetLayout->addStretch();
+    resetLayout->addWidget(resetBtn);
+    resetLayout->addStretch();
+
+    view->contentLayout()->addWidget(resetRow);
+}
+
+// ============================================================================
+// Row builders
+// ============================================================================
+
+QWidget* SettingsPage::createSegmentedRow(const QString& label, const QStringList& options, int currentIndex, const char* property)
+{
+    auto* row = new QWidget();
+    row->setObjectName(QStringLiteral("settingsRow"));
+    row->setProperty("configProperty", QString(property));
+
+    auto* layout = new QHBoxLayout(row);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(12);
+
+    QLabel* lbl = new QLabel(label, row);
+    lbl->setObjectName(QStringLiteral("settingsRowLabel"));
+    lbl->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    lbl->setMinimumWidth(180);
+    layout->addWidget(lbl);
+
+    layout->addStretch();
+
+    // Segmented control container
+    QWidget* segContainer = new QWidget(row);
+    segContainer->setObjectName(QStringLiteral("segmentedControl"));
+    auto* segLayout = new QHBoxLayout(segContainer);
+    segLayout->setContentsMargins(4, 4, 4, 4);
+    segLayout->setSpacing(4);
+
+    for(int i = 0; i < options.size(); ++i)
+    {
+        auto* btn = new QPushButton(options[i], segContainer);
+        btn->setObjectName(QStringLiteral("segmentedButton"));
+        btn->setCheckable(true);
+        btn->setChecked(i == currentIndex);
+        btn->setProperty("segIndex", i);
+        btn->setProperty("configProperty", QString(property));
+        btn->setMinimumWidth(80);
+        btn->setMinimumHeight(48);
+        connect(btn, &QPushButton::toggled, this, [this, btn, i, property](bool checked) {
+            if(checked)
+            {
+                // Uncheck siblings
+                auto siblings = btn->parentWidget()->findChildren<QPushButton*>();
+                for(auto* sib : siblings)
+                {
+                    if(sib != btn && sib->property("configProperty") == property)
+                        sib->setChecked(false);
+                }
+                // Apply to config
+                applySegmentedProperty(property, i);
+                markDirty(true);
+            }
+        });
+        segLayout->addWidget(btn);
+    }
+
+    layout->addWidget(segContainer);
+    return row;
+}
+
+QWidget* SettingsPage::createSwitchRow(const QString& label, bool checked, const char* property)
+{
+    auto* row = new QWidget();
+    row->setObjectName(QStringLiteral("settingsRow"));
+    row->setProperty("configProperty", QString(property));
+
+    auto* layout = new QHBoxLayout(row);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(12);
+
+    QLabel* lbl = new QLabel(label, row);
+    lbl->setObjectName(QStringLiteral("settingsRowLabel"));
+    lbl->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    lbl->setMinimumWidth(180);
+    layout->addWidget(lbl);
+
+    layout->addStretch();
+
+    // Custom switch (styled via QSS #switchTrack / #switchThumb)
+    QPushButton* switchBtn = new QPushButton(row);
+    switchBtn->setObjectName(QStringLiteral("switchTrack"));
+    switchBtn->setCheckable(true);
+    switchBtn->setChecked(checked);
+    switchBtn->setFixedSize(56, 32);
+    switchBtn->setProperty("configProperty", QString(property));
+    connect(switchBtn, &QPushButton::toggled, this, [this, switchBtn, property](bool checked) {
+        applySwitchProperty(property, checked);
+        markDirty(true);
+    });
+
+    layout->addWidget(switchBtn);
+    return row;
+}
+
+QWidget* SettingsPage::createStepperRow(const QString& label, int value, int min, int max, const char* property)
+{
+    auto* row = new QWidget();
+    row->setObjectName(QStringLiteral("settingsRow"));
+    row->setProperty("configProperty", QString(property));
+
+    auto* layout = new QHBoxLayout(row);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(12);
+
+    QLabel* lbl = new QLabel(label, row);
+    lbl->setObjectName(QStringLiteral("settingsRowLabel"));
+    lbl->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    lbl->setMinimumWidth(180);
+    layout->addWidget(lbl);
+
+    layout->addStretch();
+
+    // Minus button
+    auto* minusBtn = new QPushButton(QStringLiteral("−"), row);
+    minusBtn->setObjectName(QStringLiteral("stepperButton"));
+    minusBtn->setFixedSize(48, 48);
+    minusBtn->setProperty("stepDelta", -1);
+    minusBtn->setProperty("configProperty", QString(property));
+    minusBtn->setProperty("stepMin", min);
+    minusBtn->setProperty("stepMax", max);
+    connect(minusBtn, &QPushButton::clicked, this, [this, minusBtn, property]() {
+        applyStepperProperty(property, minusBtn->property("stepDelta").toInt(),
+                             minusBtn->property("stepMin").toInt(),
+                             minusBtn->property("stepMax").toInt());
+        markDirty(true);
+    });
+
+    // Value display
+    auto* valueLabel = new QLabel(QString::number(value), row);
+    valueLabel->setObjectName(QStringLiteral("stepperValue"));
+    valueLabel->setAlignment(Qt::AlignCenter);
+    valueLabel->setMinimumWidth(60);
+    valueLabel->setProperty("configProperty", QString(property));
+
+    // Plus button
+    auto* plusBtn = new QPushButton(QStringLiteral("+"), row);
+    plusBtn->setObjectName(QStringLiteral("stepperButton"));
+    plusBtn->setFixedSize(48, 48);
+    plusBtn->setProperty("stepDelta", 1);
+    plusBtn->setProperty("configProperty", QString(property));
+    plusBtn->setProperty("stepMin", min);
+    plusBtn->setProperty("stepMax", max);
+    connect(plusBtn, &QPushButton::clicked, this, [this, plusBtn, property]() {
+        applyStepperProperty(property, plusBtn->property("stepDelta").toInt(),
+                             plusBtn->property("stepMin").toInt(),
+                             plusBtn->property("stepMax").toInt());
+        markDirty(true);
+    });
+
+    layout->addWidget(minusBtn);
+    layout->addWidget(valueLabel);
+    layout->addWidget(plusBtn);
+
+    return row;
+}
+
+QWidget* SettingsPage::createSliderRow(const QString& label, int value, int min, int max, const char* property)
+{
+    auto* row = new QWidget();
+    row->setObjectName(QStringLiteral("settingsRow"));
+    row->setProperty("configProperty", QString(property));
+
+    auto* layout = new QHBoxLayout(row);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(12);
+
+    QLabel* lbl = new QLabel(label, row);
+    lbl->setObjectName(QStringLiteral("settingsRowLabel"));
+    lbl->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    lbl->setMinimumWidth(180);
+    layout->addWidget(lbl);
+
+    layout->addStretch();
+
+    auto* slider = new QSlider(Qt::Horizontal, row);
+    slider->setRange(min, max);
+    slider->setValue(value);
+    slider->setMinimumWidth(200);
+    slider->setProperty("configProperty", QString(property));
+    connect(slider, &QSlider::valueChanged, this, [this, slider, property](int val) {
+        applySliderProperty(property, val);
+        markDirty(true);
+    });
+
+    auto* valueLabel = new QLabel(QString::number(value), row);
+    valueLabel->setObjectName(QStringLiteral("settingsRowValue"));
+    valueLabel->setMinimumWidth(50);
+    valueLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+
+    layout->addWidget(slider);
+    layout->addWidget(valueLabel);
+
+    return row;
+}
+
+QWidget* SettingsPage::createChipsGridRow(const QString& label, const QMap<QString, bool>& chips, const char* property)
+{
+    auto* row = new QWidget();
+    row->setObjectName(QStringLiteral("settingsRow"));
+    row->setProperty("configProperty", QString(property));
+
+    auto* layout = new QVBoxLayout(row);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(8);
+
+    QLabel* lbl = new QLabel(label, row);
+    lbl->setObjectName(QStringLiteral("settingsRowLabel"));
+    layout->addWidget(lbl);
+
+    // Grid of chips
+    QWidget* gridWidget = new QWidget(row);
+    QGridLayout* grid = new QGridLayout(gridWidget);
+    grid->setSpacing(8);
+    grid->setContentsMargins(0, 0, 0, 0);
+
+    int col = 0, rowIdx = 0;
+    for(auto it = chips.constBegin(); it != chips.constEnd(); ++it)
+    {
+        auto* chip = new QPushButton(it.key(), gridWidget);
+        chip->setObjectName(QStringLiteral("keyChip"));
+        chip->setCheckable(true);
+        chip->setChecked(it.value());
+        chip->setProperty("chipKey", it.key());
+        chip->setProperty("configProperty", QString(property));
+        chip->setMinimumSize(48, 48);
+        connect(chip, &QPushButton::toggled, this, [this, chip, property](bool checked) {
+            applyChipProperty(property, chip->property("chipKey").toString(), checked);
+            markDirty(true);
+        });
+        grid->addWidget(chip, rowIdx, col);
+        col++;
+        if(col >= 4) { col = 0; rowIdx++; }
+    }
+
+    layout->addWidget(gridWidget);
+    return row;
+}
+
+QWidget* SettingsPage::createInfoRow(const QString& label, const QString& value)
+{
+    auto* row = new QWidget();
+    row->setObjectName(QStringLiteral("settingsRow"));
+
+    auto* layout = new QHBoxLayout(row);
+    layout->setContentsMargins(16, 12, 16, 12);
+    layout->setSpacing(12);
+
+    QLabel* lbl = new QLabel(label, row);
+    lbl->setObjectName(QStringLiteral("settingsRowLabel"));
+    lbl->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    lbl->setMinimumWidth(180);
+    layout->addWidget(lbl);
+
+    layout->addStretch();
+
+    QLabel* valLabel = new QLabel(value, row);
+    valLabel->setObjectName(QStringLiteral("settingsRowValue"));
+    valLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    layout->addWidget(valLabel);
+
+    return row;
+}
+
+// ============================================================================
+// Configuration application
+// ============================================================================
+
+void SettingsPage::applySegmentedProperty(const char* property, int index)
+{
+    if(!config_) return;
+
+    QString prop(property);
+    if(prop == "handedness")
+    {
+        config_->setHandednessOfTrafficType(index == 0 ? configuration::HandednessOfTrafficType::LEFT_HAND_DRIVE
+                                                        : configuration::HandednessOfTrafficType::RIGHT_HAND_DRIVE);
+    }
+    else if(prop == "videoResolution")
+    {
+        aasdk::proto::enums::VideoResolution::Enum res;
+        switch(index)
+        {
+            case 0: res = aasdk::proto::enums::VideoResolution::_480p; break;
+            case 1: res = aasdk::proto::enums::VideoResolution::_720p; break;
+            case 2: res = aasdk::proto::enums::VideoResolution::_1080p; break;
+            default: res = aasdk::proto::enums::VideoResolution::_720p; break;
+        }
+        config_->setVideoResolution(res);
+    }
+    else if(prop == "videoFPS")
+    {
+        config_->setVideoFPS(index == 0 ? aasdk::proto::enums::VideoFPS::_60 : aasdk::proto::enums::VideoFPS::_30);
+    }
+    else if(prop == "audioBackend")
+    {
+        config_->setAudioOutputBackendType(index == 0 ? configuration::AudioOutputBackendType::RTAUDIO
+                                                        : configuration::AudioOutputBackendType::QT);
+    }
+    else if(prop == "screenDPI")
+    {
+        // Handled by slider
+    }
+}
+
+void SettingsPage::applySwitchProperty(const char* property, bool checked)
+{
+    if(!config_) return;
+
+    QString prop(property);
+    if(prop == "showClock") config_->showClock(checked);
+    else if(prop == "musicChannel") config_->setMusicAudioChannelEnabled(checked);
+    else if(prop == "speechChannel") config_->setSpeechAudioChannelEnabled(checked);
+    else if(prop == "touchscreen") config_->setTouchscreenEnabled(checked);
+}
+
+void SettingsPage::applyStepperProperty(const char* property, int delta, int min, int max)
+{
+    if(!config_) return;
+
+    QString prop(property);
+    if(prop == "videoMarginWidth")
+    {
+        int val = config_->getVideoMargins().width() + delta;
+        val = qBound(min, val, max);
+        QRect margins(val, config_->getVideoMargins().height(), 0, 0);
+        config_->setVideoMargins(QRect(val, config_->getVideoMargins().height(), 0, 0));
+        // Update value label
+        updateStepperValueLabel(property, val);
+    }
+    else if(prop == "videoMarginHeight")
+    {
+        int val = config_->getVideoMargins().height() + delta;
+        val = qBound(min, val, max);
+        config_->setVideoMargins(QRect(config_->getVideoMargins().width(), val, 0, 0));
+        updateStepperValueLabel(property, val);
+    }
+    else if(prop == "omxLayer")
+    {
+        int val = config_->getOMXLayerIndex() + delta;
+        val = qBound(min, val, max);
+        config_->setOMXLayerIndex(val);
+        updateStepperValueLabel(property, val);
+    }
+    else if(prop == "screenDPI")
+    {
+        // Handled by slider
+    }
+}
+
+void SettingsPage::applySliderProperty(const char* property, int value)
+{
+    if(!config_) return;
+
+    QString prop(property);
+    if(prop == "screenDPI")
+    {
+        config_->setScreenDPI(static_cast<size_t>(value));
+        // Update value label
+        auto* row = findChild<QWidget*>(QString(), Qt::FindDirectChildrenOnly);
+        // We'd need to track the value label; for now skip
+    }
+}
+
+void SettingsPage::applyChipProperty(const char* property, const QString& key, bool checked)
+{
+    if(!config_ || property != "buttonCodes") return;
+
+    // Map key back to ButtonCode
+    static const QMap<QString, aasdk::proto::enums::ButtonCode::Enum> KEY_TO_CODE = {
+        {"⏭", aasdk::proto::enums::ButtonCode::NEXT},
+        {"⏮", aasdk::proto::enums::ButtonCode::PREV},
+        {"⏯", aasdk::proto::enums::ButtonCode::TOGGLE_PLAY},
+        {"▶", aasdk::proto::enums::ButtonCode::PLAY},
+        {"⏸", aasdk::proto::enums::ButtonCode::PAUSE},
+        {"🏠", aasdk::proto::enums::ButtonCode::HOME},
+        {"↩", aasdk::proto::enums::ButtonCode::BACK},
+        {"⏎", aasdk::proto::enums::ButtonCode::ENTER},
+        {"↑", aasdk::proto::enums::ButtonCode::UP},
+        {"↓", aasdk::proto::enums::ButtonCode::DOWN},
+        {"←", aasdk::proto::enums::ButtonCode::LEFT},
+        {"→", aasdk::proto::enums::ButtonCode::RIGHT},
+        {"🎤", aasdk::proto::enums::ButtonCode::MICROPHONE_1},
+        {"📞", aasdk::proto::enums::ButtonCode::CALL_END},
+        {"☎", aasdk::proto::enums::ButtonCode::PHONE},
+        {"🔄", aasdk::proto::enums::ButtonCode::SCROLL_WHEEL},
+    };
+
+    auto it = KEY_TO_CODE.find(key);
+    if(it == KEY_TO_CODE.end()) return;
+
+    auto codes = config_->getButtonCodes();
+    auto codeIt = std::find(codes.begin(), codes.end(), it.value());
+    if(checked && codeIt == codes.end())
+    {
+        codes.push_back(it.value());
+    }
+    else if(!checked && codeIt != codes.end())
+    {
+        codes.erase(codeIt);
+    }
+    config_->setButtonCodes(codes);
+}
+
+void SettingsPage::updateStepperValueLabel(const char* property, int value)
+{
+    // Find the stepperValue label for this property
+    for(auto* child : findChildren<QLabel*>())
+    {
+        if(child->objectName() == QStringLiteral("stepperValue") &&
+           child->property("configProperty").toString() == property)
+        {
+            child->setText(QString::number(value));
+            break;
+        }
+    }
+}
+
+// ============================================================================
+// Slots
+// ============================================================================
+
+void SettingsPage::onCategorySelected(int categoryIndex)
+{
+    showDetailView(categoryIndex);
+}
+
+void SettingsPage::onDetailBack()
+{
+    showCategoriesView();
+    markDirty(false); // Discard changes on back
+}
+
+void SettingsPage::onSave()
+{
+    if(settingsBridge_)
+    {
+        QMetaObject::invokeMethod(settingsBridge_, "onSave", Qt::QueuedConnection);
+    }
+    emit saveRequested();
+    markDirty(false);
+    showCategoriesView();
+}
+
+void SettingsPage::onCancel()
+{
+    if(currentView_ == VIEW_DETAIL)
+    {
+        showCategoriesView();
+        markDirty(false);
+    }
+    else
+    {
+        emit cancelRequested();
+    }
+}
+
+void SettingsPage::onValueChanged()
+{
+    markDirty(true);
+}
+
+void SettingsPage::refreshFromConfig()
+{
+    // Update category subtitles with current config values
+    if(!settingsBridge_) return;
+
+    config_ = settingsBridge_->configuration();
+    if(!config_)
+    {
+        // Fallback: try to get from the actual Configuration instance
+        // The Configuration is created in main() and we need access to it
+    }
+
+    // Update category tile subtitles dynamically
+    for(int i = 0; i < categoryTiles_.size(); ++i)
+    {
+        QLabel* subtitle = categoryTiles_[i]->findChild<QLabel*>(QStringLiteral("settingsTileSubtitle"));
+        if(subtitle && subtitle->property("dynamic").toBool())
+        {
+            subtitle->setText(buildCategorySubtitle(static_cast<Category>(i)));
+        }
+    }
+
+    // If in detail view, reload it
+    if(currentView_ == VIEW_DETAIL && currentCategory_ >= 0)
+    {
+        loadCategoryIntoDetail(currentCategory_);
+    }
+}
+
+QString SettingsPage::buildCategorySubtitle(Category cat)
+{
+    if(!config_) return CATEGORIES[cat].subtitle;
+
+    switch(cat)
+    {
+        case CAT_GENERAL:
+        {
+            QString traffic = (config_->getHandednessOfTrafficType() == configuration::HandednessOfTrafficType::LEFT_HAND_DRIVE)
+                ? QStringLiteral("Conduite à gauche") : QStringLiteral("Conduite à droite");
+            QString clock = config_->showClock() ? QStringLiteral("Horloge ON") : QStringLiteral("Horloge OFF");
+            return traffic + QStringLiteral(" · ") + clock;
+        }
+
+        case CAT_VIDEO_DISPLAY:
+        {
+            QString res;
+            switch(config_->getVideoResolution())
+            {
+                case aasdk::proto::enums::VideoResolution::_480p: res = QStringLiteral("480p"); break;
+                case aasdk::proto::enums::VideoResolution::_720p: res = QStringLiteral("720p"); break;
+                case aasdk::proto::enums::VideoResolution::_1080p: res = QStringLiteral("1080p"); break;
+                default: res = QStringLiteral("?"); break;
+            }
+            QString fps = (config_->getVideoFPS() == aasdk::proto::enums::VideoFPS::_60) ? QStringLiteral("60 i/s") : QStringLiteral("30 i/s");
+            QString dpi = QString::number(config_->getScreenDPI());
+            return res + QStringLiteral(" · ") + fps + QStringLiteral(" · ") + dpi;
+        }
+
+        case CAT_AUDIO:
+        {
+            QString backend = (config_->getAudioOutputBackendType() == configuration::AudioOutputBackendType::RTAUDIO)
+                ? QStringLiteral("RtAudio") : QStringLiteral("Qt");
+            int channels = 0;
+            if(config_->musicAudioChannelEnabled()) channels++;
+            if(config_->speechAudioChannelEnabled()) channels++;
+            return backend + QStringLiteral(" · ") + QString::number(channels) + QStringLiteral(" canaux");
+        }
+
+        case CAT_INPUTS_BUTTONS:
+        {
+            int count = config_->getButtonCodes().size();
+            return QStringLiteral("%1 touches mappées").arg(count);
+        }
+
+        case CAT_VEHICLE_CAN:
+            return QStringLiteral("vcan0 · non connecté");
+
+        case CAT_SYSTEM:
+            return QStringLiteral("v%1 · build %2").arg(QString::fromLatin1(UiConstants::APP_VERSION), QString::fromLatin1(__DATE__));
+    }
+    return QString();
+}
+
+}
+}
+}
+}
+#include "SettingsPage.moc"

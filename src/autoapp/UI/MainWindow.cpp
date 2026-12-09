@@ -35,6 +35,8 @@
 #include <f1x/openauto/autoapp/UI/MercedesLogo.hpp>
 #include <f1x/openauto/autoapp/UI/RacePanels.hpp>
 #include <f1x/openauto/autoapp/UI/ScreenOffOverlay.hpp>
+#include <f1x/openauto/autoapp/UI/SettingsPage.hpp>
+#include <f1x/openauto/autoapp/UI/SettingsWindow.hpp>
 #include <f1x/openauto/autoapp/UI/SplashOverlay.hpp>
 #include <f1x/openauto/autoapp/UI/StatusBar.hpp>
 #include <f1x/openauto/autoapp/UI/UiConstants.hpp>
@@ -343,6 +345,11 @@ void MainWindow::showSettingsPage()
     if(aaCluster_ != nullptr)
     {
         aaCluster_->hide();
+    }
+    // Refresh settings from configuration (Phase 2)
+    if(settingsPageWidget_ != nullptr)
+    {
+        settingsPageWidget_->refreshFromConfig();
     }
 }
 
@@ -1128,55 +1135,22 @@ QWidget* MainWindow::buildAAPage()
 
 QWidget* MainWindow::buildSettingsPage()
 {
-    settingsPage_ = new QWidget(this);
-    settingsPage_->setObjectName(QStringLiteral("settingsPage"));
-    settingsPage_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    auto* layout = new QVBoxLayout(settingsPage_);
-    // Item4: top margin clears the floating status overlay.
-    layout->setContentsMargins(UiConstants::HOME_OUTER_MARGIN,
-                               UiConstants::STATUS_BAR_HEIGHT + UiConstants::HOME_OUTER_MARGIN,
-                               UiConstants::HOME_OUTER_MARGIN, UiConstants::HOME_OUTER_MARGIN);
-    layout->setSpacing(8);
+    // Phase 2: new SettingsPage replaces the old embedded SettingsWindow.ui
+    // SettingsPage takes the embeddedSettings_ (SettingsWindow) as bridge to IConfiguration
+    settingsPageWidget_ = new SettingsPage(qobject_cast<SettingsWindow*>(embeddedSettings_), this);
+    settingsPageWidget_->setObjectName(QStringLiteral("settingsPage"));
+    settingsPageWidget_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
-    // Title + back live in the unified status bar (§39) — no local
-    // bandeau, the content keeps the freed space.
-    // Item3: software version, so a human can check the running binary
-    // is the latest build (UiConstants::APP_VERSION + compile date).
-    auto* version = makeSubtitle(QStringLiteral("Version logicielle : v%1 (build %2)")
-        .arg(QString::fromLatin1(UiConstants::APP_VERSION),
-             QString::fromLatin1(__DATE__)));
-    version->setObjectName(QStringLiteral("versionLabel"));
-    layout->addWidget(version);
+    // Connect signals from SettingsPage
+    connect(settingsPageWidget_, &SettingsPage::saveRequested, this, [this]() {
+        // Save is handled by SettingsWindow via SettingsPage bridge
+        this->showHomePage(); // Return home after save
+    });
+    connect(settingsPageWidget_, &SettingsPage::cancelRequested, this, [this]() {
+        this->showHomePage(); // Return home on cancel
+    });
 
-    if(embeddedSettings_ != nullptr)
-    {
-        // P2: reveal the EXISTING OpenAuto config (tabs general/video/audio/
-        // input + Save/Cancel) inside a scroll area — no logic duplicated.
-        // Save/Cancel call close() which only hides the widget; navigating
-        // back here re-shows it (see showSettingsPage), so no dead-end.
-        embeddedSettings_->setParent(settingsPage_);
-        embeddedSettings_->setWindowFlags(Qt::Widget);
-        auto* scroll = new QScrollArea(settingsPage_);
-        scroll->setObjectName(QStringLiteral("settingsScroll"));
-        scroll->setWidgetResizable(true);
-        scroll->setFrameShape(QFrame::NoFrame);
-        scroll->setWidget(embeddedSettings_);
-        layout->addWidget(scroll, 1);
-    }
-    else
-    {
-        // Fallback (no embedded config): minimal content + S shortcut.
-        layout->addWidget(makeSubtitle(QStringLiteral("Réglages avancés (S) — configuration OpenAuto d'origine.")));
-        auto* advancedButton = new QPushButton(QStringLiteral("Réglages avancés… (S)"), settingsPage_);
-        connect(advancedButton, &QPushButton::clicked, this, &MainWindow::openSettings);
-        auto* row = new QHBoxLayout();
-        row->addStretch();
-        row->addWidget(advancedButton);
-        row->addStretch();
-        layout->addLayout(row);
-        layout->addStretch();
-    }
-    return settingsPage_;
+    return settingsPageWidget_;
 }
 
 QWidget* MainWindow::buildRacePage()
