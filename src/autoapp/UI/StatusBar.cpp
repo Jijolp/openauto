@@ -111,7 +111,8 @@ namespace openauto
 
             void StatusBar::buildHomeLayout()
             {
-                // Home layout: Mercedes logo | "MERCEDES SYSTEM" | stretch | clock | temp
+                // Home layout: Mercedes logo | "MERCEDES SYSTEM" | stretch | temp | clock
+                // (matches titled layout order: temp left, clock right)
                 homeLayout_->setContentsMargins(UiConstants::STATUS_BAR_MARGIN, 6, UiConstants::STATUS_BAR_MARGIN, 0);
                 homeLayout_->setSpacing(8);
 
@@ -119,8 +120,8 @@ namespace openauto
                 homeLayout_->addSpacing(8);
                 homeLayout_->addWidget(homeTitleLabel_, 0, Qt::AlignVCenter);
                 homeLayout_->addStretch();
-                homeLayout_->addWidget(homeClock_, 0, Qt::AlignVCenter);
                 homeLayout_->addWidget(homeTemp_, 0, Qt::AlignVCenter);
+                homeLayout_->addWidget(homeClock_, 0, Qt::AlignVCenter);
             }
 
             void StatusBar::buildTitledLayout()
