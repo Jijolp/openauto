@@ -65,7 +65,7 @@ namespace openauto
                 // "MERCEDES SYSTEM" text next to logo (same style as titled pages: uppercase, Inter Bold)
                 homeTitleLabel_->setObjectName(QStringLiteral("statusHomeTitle"));
                 QFont homeTitleFont(QStringLiteral("Inter"));
-                homeTitleFont.setPixelSize(UiConstants::STATUS_TITLE_FONT_SIZE);
+                homeTitleFont.setPixelSize(UiConstants::PAGE_TITLE_FONT_SIZE);
                 homeTitleFont.setWeight(QFont::Bold);
                 homeTitleFont.setLetterSpacing(QFont::PercentageSpacing, UiConstants::QUADRANT_LABEL_SPACING_PCT);
                 homeTitleLabel_->setFont(homeTitleFont);
@@ -85,7 +85,7 @@ namespace openauto
 
                 titleLabel_->setObjectName(QStringLiteral("statusTitle"));
                 QFont titleFont(QStringLiteral("Inter"));
-                titleFont.setPixelSize(UiConstants::STATUS_TITLE_FONT_SIZE);
+                titleFont.setPixelSize(UiConstants::PAGE_TITLE_FONT_SIZE);
                 titleFont.setWeight(QFont::Bold);
                 titleFont.setLetterSpacing(QFont::PercentageSpacing, UiConstants::QUADRANT_LABEL_SPACING_PCT);
                 titleLabel_->setFont(titleFont);
