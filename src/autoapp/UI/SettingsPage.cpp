@@ -62,12 +62,10 @@ namespace openauto
                     , scrollArea_(new QScrollArea(this))
                     , contentWidget_(new QWidget())
                     , contentLayout_(new QVBoxLayout(contentWidget_))
-                    , backButton_(nullptr)
                 {
                     setupUI();
                 }
 
-                void setBackButton(QPushButton* btn) { backButton_ = btn; }
                 QVBoxLayout* contentLayout() { return contentLayout_; }
                 void clear()
                 {
@@ -110,7 +108,6 @@ namespace openauto
                 QScrollArea* scrollArea_;
                 QWidget* contentWidget_;
                 QVBoxLayout* contentLayout_;
-                QPushButton* backButton_;
             };
 
             // ============================================================================
@@ -165,10 +162,7 @@ namespace openauto
                                                      UiConstants::HOME_OUTER_MARGIN);
                 actionBarLayout_->setSpacing(12);
 
-                // backButton_ created lazily in detail view only
-                backButton_ = nullptr;
-
-                // Cancel button (Retour) - on the left in categories, next to chevron in detail
+                // Cancel button (Retour)
                 cancelButton_ = new QPushButton(QStringLiteral("Retour"), actionBar_);
                 cancelButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
                 cancelButton_->setMinimumHeight(UiConstants::STATUS_BAR_HEIGHT + 8);
@@ -190,7 +184,6 @@ namespace openauto
                 connect(saveButton_, &QPushButton::clicked, this, &SettingsPage::onSave);
 
                 // Layout: cancelButton | stretch | dirty | stretch | saveButton
-                // backButton (chevron) inserted at position 0 in detail view only
                 actionBarLayout_->addWidget(cancelButton_);
                 actionBarLayout_->addStretch();
                 actionBarLayout_->addWidget(dirtyIndicator_);
@@ -305,7 +298,6 @@ namespace openauto
                 for (int i = 0; i < CAT_COUNT; ++i)
                 {
                     auto* detailView = new SettingsDetailView();
-                    detailView->setBackButton(backButton_); // Not used directly, but kept for reference
 
                     detailViews_.append(detailView);
                     detailStack_->addWidget(detailView);
@@ -352,40 +344,11 @@ namespace openauto
 
                 if (isDetail)
                 {
-                    // Create backButton lazily if not exists
-                    if (!backButton_)
-                    {
-                        backButton_ = new QPushButton(actionBar_);
-                        backButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
-                        QString iconPath = QCoreApplication::applicationDirPath() + QStringLiteral("/../assets/icons/chevron-left.svg");
-                        backButton_->setIcon(QIcon(iconPath));
-                        backButton_->setIconSize(QSize(24, 24));
-                        backButton_->setFixedSize(UiConstants::SETTINGS_BACK_BUTTON_SIZE,
-                                                  UiConstants::SETTINGS_BACK_BUTTON_SIZE);
-                        backButton_->setToolTip(QStringLiteral("Retour aux catégories"));
-                        connect(backButton_, &QPushButton::clicked, this, &SettingsPage::onDetailBack);
-                    }
-                    // Insert at position 0 (leftmost)
-                    if (actionBarLayout_->indexOf(backButton_) == -1)
-                    {
-                        actionBarLayout_->insertWidget(0, backButton_);
-                    }
-                    backButton_->show();
                     cancelButton_->setText(QStringLiteral("Retour"));
                     saveButton_->setText(QStringLiteral("Enregistrer"));
                 }
                 else
                 {
-                    // Remove and delete backButton completely
-                    if (backButton_)
-                    {
-                        if (actionBarLayout_->indexOf(backButton_) != -1)
-                        {
-                            actionBarLayout_->removeWidget(backButton_);
-                        }
-                        backButton_->deleteLater();
-                        backButton_ = nullptr;
-                    }
                     cancelButton_->setText(QStringLiteral("Retour"));
                     saveButton_->setText(QStringLiteral("Enregistrer"));
                 }
@@ -1206,12 +1169,6 @@ namespace openauto
             void SettingsPage::onCategorySelected(int categoryIndex)
             {
                 showDetailView(categoryIndex);
-            }
-
-            void SettingsPage::onDetailBack()
-            {
-                showCategoriesView();
-                markDirty(false); // Discard changes on back
             }
 
             void SettingsPage::onSave()

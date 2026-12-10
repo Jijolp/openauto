@@ -86,7 +86,6 @@ signals:
 
 private slots:
     void onCategorySelected(int categoryIndex);
-    void onDetailBack();
     void onSave();
     void onCancel();
     void onValueChanged();
@@ -167,7 +166,6 @@ private:
     // Action bar (always visible at bottom)
     QWidget* actionBar_ = nullptr;
     QHBoxLayout* actionBarLayout_ = nullptr;
-    QPushButton* backButton_ = nullptr;
     QPushButton* cancelButton_ = nullptr;
     QLabel* dirtyIndicator_ = nullptr;
     QPushButton* saveButton_ = nullptr;
