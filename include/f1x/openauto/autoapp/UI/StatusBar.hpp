@@ -43,6 +43,7 @@ public:
 
 signals:
     void backClicked();
+    void homeLogoClicked();
 
 protected:
     void paintEvent(QPaintEvent* event) override;
@@ -65,12 +66,19 @@ private:
     // Separate labels for each layout (widgets can only be in one layout)
     QLabel* homeClock_;
     QLabel* homeTemp_;
-    QLabel* labelSignal_;
     QLabel* titledClock_;
     QLabel* titledTemp_;
+    
+    // Home layout: Mercedes logo button + "MERCEDES SYSTEM" text
+    QPushButton* homeLogoButton_;
+    MercedesLogo* homeLogo_;
+    QLabel* homeTitleLabel_;
+    
+    // Titled layout: back button + title
     QPushButton* backButton_;
     MercedesLogo* backLogo_;
     QLabel* titleLabel_;
+    
     QTimer* timer_;
     bool night_;
 };

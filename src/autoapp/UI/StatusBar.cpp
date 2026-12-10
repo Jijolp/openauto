@@ -30,9 +30,11 @@ namespace openauto
                 , titledLayout_(new QHBoxLayout(titledContainer_))
                 , homeClock_(new QLabel(this))
                 , homeTemp_(new QLabel(QStringLiteral("--°"), this))
-                , labelSignal_(new QLabel(QStringLiteral("NO SIG"), this))
                 , titledClock_(new QLabel(this))
                 , titledTemp_(new QLabel(QStringLiteral("--°"), this))
+                , homeLogoButton_(new QPushButton(this))
+                , homeLogo_(new MercedesLogo(homeLogoButton_, UiConstants::STATUS_BACK_ICON_SIZE))
+                , homeTitleLabel_(new QLabel(this))
                 , backButton_(new QPushButton(this))
                 , backLogo_(new MercedesLogo(backButton_, UiConstants::STATUS_BACK_ICON_SIZE))
                 , titleLabel_(new QLabel(this))
@@ -46,12 +48,31 @@ namespace openauto
                 homeTemp_->setObjectName(QStringLiteral("labelTemp"));
                 titledClock_->setObjectName(QStringLiteral("labelClock"));
                 titledTemp_->setObjectName(QStringLiteral("labelTemp"));
-                labelSignal_->setObjectName(QStringLiteral("labelSignal"));
 
-                backButton_->setObjectName(QStringLiteral("statusBackButton"));
-                // Logo only, no background/border — sized to match text height (~24px)
-                // to blend with clock/temp (§42).
+                // Home layout: Mercedes logo button (left)
+                homeLogoButton_->setObjectName(QStringLiteral("statusHomeLogoButton"));
                 const int logoSize = UiConstants::STATUS_BACK_ICON_SIZE;
+                homeLogoButton_->setFixedSize(logoSize, logoSize);
+                homeLogoButton_->setFlat(true);
+                homeLogoButton_->setFocusPolicy(Qt::NoFocus);
+                homeLogoButton_->setCursor(Qt::PointingHandCursor);
+                homeLogoButton_->setStyleSheet(QStringLiteral("background:transparent;border:none;"));
+                homeLogo_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+                homeLogo_->setColor(QColor(0xC8, 0xC8, 0xCC));
+                homeLogo_->move(0, 0);
+                connect(homeLogoButton_, &QPushButton::pressed, this, &StatusBar::homeLogoClicked);
+
+                // "MERCEDES SYSTEM" text next to logo
+                homeTitleLabel_->setObjectName(QStringLiteral("statusHomeTitle"));
+                QFont homeTitleFont(QStringLiteral("Inter"));
+                homeTitleFont.setPixelSize(UiConstants::STATUS_TITLE_FONT_SIZE);
+                homeTitleFont.setWeight(QFont::DemiBold);
+                homeTitleFont.setLetterSpacing(QFont::PercentageSpacing, UiConstants::QUADRANT_LABEL_SPACING_PCT);
+                homeTitleLabel_->setFont(homeTitleFont);
+                homeTitleLabel_->setText(QStringLiteral("MERCEDES SYSTEM"));
+
+                // Titled layout: back button
+                backButton_->setObjectName(QStringLiteral("statusBackButton"));
                 backButton_->setFixedSize(logoSize, logoSize);
                 backButton_->setFlat(true);
                 backButton_->setFocusPolicy(Qt::NoFocus);
@@ -60,10 +81,6 @@ namespace openauto
                 backLogo_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
                 backLogo_->setColor(QColor(0xC8, 0xC8, 0xCC));
                 backLogo_->move(0, 0);
-                // Touch-first (§40): navigate on PRESS, not clicked.
-                // No active state change for status bar logo (unlike central logo):
-                // changing active state triggers repaint which conflicts with
-                // race page fade animation (StackAll + opacity effect).
                 connect(backButton_, &QPushButton::pressed, this, &StatusBar::backClicked);
 
                 titleLabel_->setObjectName(QStringLiteral("statusTitle"));
@@ -94,18 +111,16 @@ namespace openauto
 
             void StatusBar::buildHomeLayout()
             {
-                // Home layout: backButton | clock | temp | stretch | signal
-                // Note: backButton is hidden by default, shown when titled
+                // Home layout: Mercedes logo | "MERCEDES SYSTEM" | stretch | clock | temp
                 homeLayout_->setContentsMargins(UiConstants::STATUS_BAR_MARGIN, 6, UiConstants::STATUS_BAR_MARGIN, 0);
                 homeLayout_->setSpacing(8);
 
-                // Placeholder for backButton (hidden in home)
-                homeLayout_->addWidget(backButton_, 0, Qt::AlignVCenter);
-                homeLayout_->addSpacing(10);
+                homeLayout_->addWidget(homeLogoButton_, 0, Qt::AlignVCenter);
+                homeLayout_->addSpacing(8);
+                homeLayout_->addWidget(homeTitleLabel_, 0, Qt::AlignVCenter);
+                homeLayout_->addStretch();
                 homeLayout_->addWidget(homeClock_, 0, Qt::AlignVCenter);
                 homeLayout_->addWidget(homeTemp_, 0, Qt::AlignVCenter);
-                homeLayout_->addStretch();
-                homeLayout_->addWidget(labelSignal_, 0, Qt::AlignVCenter);
             }
 
             void StatusBar::buildTitledLayout()
@@ -127,7 +142,9 @@ namespace openauto
                 stack_->setCurrentIndex(0);
                 backButton_->hide();
                 titleLabel_->hide();
-                labelSignal_->show();
+                homeLogoButton_->show();
+                homeTitleLabel_->show();
+                homeLogo_->show();
             }
 
             void StatusBar::showTitledLayout()
@@ -135,7 +152,9 @@ namespace openauto
                 stack_->setCurrentIndex(1);
                 backButton_->show();
                 titleLabel_->show();
-                labelSignal_->hide();
+                homeLogoButton_->hide();
+                homeTitleLabel_->hide();
+                homeLogo_->hide();
             }
 
             void StatusBar::setNightMode(bool on)
