@@ -217,9 +217,10 @@ namespace openauto
                 {
                     aaCluster_->hide();
                 }
-                // Refresh settings from configuration (Phase 2)
+                // Reset to categories view when entering settings from home
                 if (settingsPageWidget_ != nullptr)
                 {
+                    settingsPageWidget_->resetToCategories();
                     settingsPageWidget_->refreshFromConfig();
                 }
             }

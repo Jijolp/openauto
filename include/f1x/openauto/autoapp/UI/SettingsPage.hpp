@@ -77,6 +77,8 @@ public:
 
     // Called when the page becomes visible (refresh from config)
     void refreshFromConfig();
+    // Reset to categories view (used when re-entering settings from home)
+    void resetToCategories();
 
 signals:
     void saveRequested();

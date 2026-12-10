@@ -1230,6 +1230,14 @@ namespace openauto
                 }
             }
 
+            void SettingsPage::resetToCategories()
+            {
+                if (currentView_ == VIEW_DETAIL)
+                {
+                    showCategoriesView();
+                }
+            }
+
             QString SettingsPage::buildCategorySubtitle(Category cat)
             {
                 if (!config_)
