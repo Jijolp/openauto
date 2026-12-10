@@ -415,10 +415,10 @@ QLabel#soonBadge {
 }
 
 /* ---- Unified status bar (§39): [back] TITLE left, temp + clock right ---- */
-#statusTitle {
+#statusTitle, #statusHomeTitle {
     color: #C9C9C9;
-    font-size: 20px;
-    font-weight: 600;
+    font-size: 28px;
+    font-weight: bold;
     letter-spacing: 1.6px;
     background: transparent;
 }
