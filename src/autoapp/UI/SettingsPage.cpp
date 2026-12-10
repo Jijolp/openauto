@@ -165,18 +165,10 @@ namespace openauto
                                                      UiConstants::HOME_OUTER_MARGIN);
                 actionBarLayout_->setSpacing(12);
 
-                // Back button (visible in detail view) - uses local SVG icon
-                backButton_ = new QPushButton(actionBar_);
-                backButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
-                QString iconPath = QCoreApplication::applicationDirPath() + QStringLiteral("/../assets/icons/chevron-left.svg");
-                backButton_->setIcon(QIcon(iconPath));
-                backButton_->setIconSize(QSize(24, 24));
-                backButton_->setFixedSize(UiConstants::SETTINGS_BACK_BUTTON_SIZE,
-                                          UiConstants::SETTINGS_BACK_BUTTON_SIZE);
-                backButton_->setToolTip(QStringLiteral("Retour"));
-                connect(backButton_, &QPushButton::clicked, this, &SettingsPage::onDetailBack);
+                // backButton_ created lazily in detail view only
+                backButton_ = nullptr;
 
-                // Cancel button (Retour) - on the left, next to chevron in detail view
+                // Cancel button (Retour) - on the left in categories, next to chevron in detail
                 cancelButton_ = new QPushButton(QStringLiteral("Retour"), actionBar_);
                 cancelButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
                 cancelButton_->setMinimumHeight(UiConstants::STATUS_BAR_HEIGHT + 8);
@@ -198,15 +190,12 @@ namespace openauto
                 connect(saveButton_, &QPushButton::clicked, this, &SettingsPage::onSave);
 
                 // Layout: cancelButton | stretch | dirty | stretch | saveButton
-                // backButton (chevron) added dynamically in detail view only
+                // backButton (chevron) inserted at position 0 in detail view only
                 actionBarLayout_->addWidget(cancelButton_);
                 actionBarLayout_->addStretch();
                 actionBarLayout_->addWidget(dirtyIndicator_);
                 actionBarLayout_->addStretch();
                 actionBarLayout_->addWidget(saveButton_);
-
-                // Initially hide backButton (not in layout)
-                backButton_->hide();
 
                 mainLayout_->addWidget(actionBar_);
             }
@@ -363,24 +352,40 @@ namespace openauto
 
                 if (isDetail)
                 {
-                    // Insert backButton at position 0 (leftmost)
+                    // Create backButton lazily if not exists
+                    if (!backButton_)
+                    {
+                        backButton_ = new QPushButton(actionBar_);
+                        backButton_->setObjectName(QStringLiteral("actionButtonSecondary"));
+                        QString iconPath = QCoreApplication::applicationDirPath() + QStringLiteral("/../assets/icons/chevron-left.svg");
+                        backButton_->setIcon(QIcon(iconPath));
+                        backButton_->setIconSize(QSize(24, 24));
+                        backButton_->setFixedSize(UiConstants::SETTINGS_BACK_BUTTON_SIZE,
+                                                  UiConstants::SETTINGS_BACK_BUTTON_SIZE);
+                        backButton_->setToolTip(QStringLiteral("Retour aux catégories"));
+                        connect(backButton_, &QPushButton::clicked, this, &SettingsPage::onDetailBack);
+                    }
+                    // Insert at position 0 (leftmost)
                     if (actionBarLayout_->indexOf(backButton_) == -1)
                     {
                         actionBarLayout_->insertWidget(0, backButton_);
                     }
                     backButton_->show();
-                    backButton_->setToolTip(QStringLiteral("Retour aux catégories"));
                     cancelButton_->setText(QStringLiteral("Retour"));
                     saveButton_->setText(QStringLiteral("Enregistrer"));
                 }
                 else
                 {
-                    // Remove backButton from layout completely
-                    if (actionBarLayout_->indexOf(backButton_) != -1)
+                    // Remove and delete backButton completely
+                    if (backButton_)
                     {
-                        actionBarLayout_->removeWidget(backButton_);
+                        if (actionBarLayout_->indexOf(backButton_) != -1)
+                        {
+                            actionBarLayout_->removeWidget(backButton_);
+                        }
+                        backButton_->deleteLater();
+                        backButton_ = nullptr;
                     }
-                    backButton_->hide();
                     cancelButton_->setText(QStringLiteral("Retour"));
                     saveButton_->setText(QStringLiteral("Enregistrer"));
                 }
