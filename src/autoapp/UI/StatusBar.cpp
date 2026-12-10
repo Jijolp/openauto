@@ -62,14 +62,14 @@ namespace openauto
                 homeLogo_->move(0, 0);
                 connect(homeLogoButton_, &QPushButton::pressed, this, &StatusBar::homeLogoClicked);
 
-                // "MERCEDES SYSTEM" text next to logo
+                // "MERCEDES SYSTEM" text next to logo (same style as titled pages: uppercase, Inter DemiBold)
                 homeTitleLabel_->setObjectName(QStringLiteral("statusHomeTitle"));
                 QFont homeTitleFont(QStringLiteral("Inter"));
                 homeTitleFont.setPixelSize(UiConstants::STATUS_TITLE_FONT_SIZE);
                 homeTitleFont.setWeight(QFont::DemiBold);
                 homeTitleFont.setLetterSpacing(QFont::PercentageSpacing, UiConstants::QUADRANT_LABEL_SPACING_PCT);
                 homeTitleLabel_->setFont(homeTitleFont);
-                homeTitleLabel_->setText(QStringLiteral("MERCEDES SYSTEM"));
+                homeTitleLabel_->setText(QStringLiteral("MERCEDES SYSTEM").toUpper());
 
                 // Titled layout: back button
                 backButton_->setObjectName(QStringLiteral("statusBackButton"));
